@@ -266,7 +266,7 @@ function PlaceableBeehiveExtended:onHourChanged()
 
         ---
         --- Consume Nectar/Honey!
-        local bees = specBeeCare:getBeePopulation()
+        local bees = math.max(0, specBeeCare:getBeePopulation())
         local honeyForBeesPerMonth = (bees * PlaceableBeehiveExtended.BEE_HONEY_CONSUMATION_PER_MONTH) /
             PlaceableBeehiveExtended.RATIO_HONEY_LITER_TO_NECTAR
         local honeyForBeesPerHour = honeyForBeesPerMonth / 24
@@ -318,15 +318,13 @@ function PlaceableBeehiveExtended:getHoneyAmountToSpawn(superFunc)
             end
 
             local nectarInMlPerHour = houseBees * PlaceableBeehiveExtended.NECTAR_PER_BEE_IN_MILLILITER
-            local nectarInLiterPerHour = nectarInMlPerHour / 1000
-
-            if nectarInLiterPerHour > spec.nectar then
-                nectarInLiterPerHour = spec.nectar
-            end
+            local timeAdjustment = spec.environment.timeAdjustment
+            -- updateNectar scales its input, so express the reserve in the same units as the rate.
+            local nectarInLiterPerHour = math.min(nectarInMlPerHour / 1000, spec.nectar / timeAdjustment)
 
             spec:updateNectar(-nectarInLiterPerHour)
 
-            return (nectarInLiterPerHour * spec.environment.timeAdjustment) / PlaceableBeehiveExtended.RATIO_HONEY_LITER_TO_NECTAR
+            return (nectarInLiterPerHour * timeAdjustment) / PlaceableBeehiveExtended.RATIO_HONEY_LITER_TO_NECTAR
         end
     end
 
