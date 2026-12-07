@@ -2,11 +2,13 @@ local WinterReserves = require('tests.winter_reserves')
 
 local Scenarios = {}
 Scenarios.cases = {
-    { name = 'adequate-reserves', honeyKg = 20, harvestKg = 0, feedEquivalentKg = 0 },
-    { name = 'low-reserves', honeyKg = 10, harvestKg = 0, feedEquivalentKg = 0 },
-    { name = 'heavy-harvest', honeyKg = 20, harvestKg = 8, feedEquivalentKg = 0 },
-    { name = 'heavy-harvest-with-feed', honeyKg = 20, harvestKg = 8, feedEquivalentKg = 6, feedMonth = 3 },
-    { name = 'heavy-harvest-with-late-feed', honeyKg = 20, harvestKg = 8, feedEquivalentKg = 6, feedMonth = 4 }
+    { name = 'adequate-reserves', honeyKg = 20, harvestKg = 0 },
+    { name = 'low-reserves', honeyKg = 10, harvestKg = 0 },
+    { name = 'heavy-harvest', honeyKg = 20, harvestKg = 8 },
+    { name = 'heavy-harvest-with-feed', honeyKg = 20, harvestKg = 8, feedByMonth = { Feb = 6 } },
+    { name = 'heavy-harvest-with-late-feed', honeyKg = 20, harvestKg = 8, feedByMonth = { Mar = 6 } },
+    { name = 'heavy-harvest-with-split-feed', honeyKg = 20, harvestKg = 8, feedByMonth = { Feb = 1, Mar = 5 } },
+    { name = 'higher-winter-demand', honeyKg = 20, harvestKg = 0, demandByMonth = { Jan = 6, Feb = 8 } }
 }
 
 -- Synthetic demand from December to March. Values exercise the accounting,
@@ -25,20 +27,24 @@ end
 function Scenarios.run(scenario, daysPerMonth)
     local reserves = { honeyKg = scenario.honeyKg, feedEquivalentKg = 0 }
     local totals = emptyFlows()
+    totals.demandKg = 0
+    totals.feedAddedEquivalentKg = 0
     local timeline = {}
+    local feedByMonth = scenario.feedByMonth or {}
+    local demandByMonth = scenario.demandByMonth or {}
     for index, month in ipairs(months) do
         local row = {
             month = month.name,
-            demandKg = month.demandKg,
+            demandKg = demandByMonth[month.name] or month.demandKg,
             opening = reserves,
-            feedAddedEquivalentKg = index == scenario.feedMonth and scenario.feedEquivalentKg or 0,
+            feedAddedEquivalentKg = feedByMonth[month.name] or 0,
             flow = emptyFlows()
         }
         for day = 1, daysPerMonth do
             local harvestKg = index == 1 and day == 1 and scenario.harvestKg or 0
             local feedEquivalentKg = day == 1 and row.feedAddedEquivalentKg or 0
             local nextReserves, flow = WinterReserves.step(
-                reserves, month.demandKg / daysPerMonth, harvestKg, feedEquivalentKg
+                reserves, row.demandKg / daysPerMonth, harvestKg, feedEquivalentKg
             )
             reserves = nextReserves
             for field, amount in pairs(flow) do
@@ -48,6 +54,8 @@ function Scenarios.run(scenario, daysPerMonth)
         for field, amount in pairs(row.flow) do
             totals[field] = totals[field] + amount
         end
+        totals.demandKg = totals.demandKg + row.demandKg
+        totals.feedAddedEquivalentKg = totals.feedAddedEquivalentKg + row.feedAddedEquivalentKg
         row.closing = reserves
         timeline[index] = row
     end

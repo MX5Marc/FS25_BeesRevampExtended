@@ -57,7 +57,7 @@ The legacy demand coefficient lacks the units required for a biological mass or 
 
 ### Standalone winter reserve scenarios
 
-The winter report exercises those four scenarios and a late-feeding comparison with a synthetic 18 kg of demand spread across December to March. It tracks stored honey in kg and supplementary feed separately in kg of honey equivalent. The fixture supplies the feed equivalent directly. Its calculation deducts any requested harvest from available honey, then satisfies demand from available supplementary feed followed by stored honey. Unused feed carries forward and each step records unmet demand. The model is for comparison outside FS25 and has no mortality rule or conversion from the legacy nectar-litre demand.
+The winter report exercises those four scenarios plus late feeding, split feeding and a higher-demand winter. The default demand is a synthetic 18 kg of honey equivalent spread across December to March. The higher-demand case adds 2 kg each in January and February. It tracks stored honey in kg and supplementary feed separately in kg of honey equivalent. The fixtures in `tests/winter_scenarios.lua` supply the feed equivalent directly and schedule deliveries with `feedByMonth`. They can also replace individual months' demand with `demandByMonth`. The accounting deducts the requested harvest from available honey, then satisfies demand from available supplementary feed followed by stored honey. Unused feed carries forward and each step records unmet demand. The model is for comparison outside FS25 and has no mortality rule or conversion from the legacy nectar-litre demand.
 
 | Scenario | Opening honey | Harvest | Supplementary feed, honey equivalent | Unmet demand, honey equivalent |
 | --- | ---: | ---: | ---: | ---: |
@@ -66,7 +66,9 @@ The winter report exercises those four scenarios and a late-feeding comparison w
 | Heavy harvest | 20 kg | 8 kg | 0 kg | 6 kg |
 | Heavy harvest with feed available from February | 20 kg | 8 kg | 6 kg | 0 kg |
 | Heavy harvest with the same feed available from March | 20 kg | 8 kg | 6 kg | 1 kg |
+| Heavy harvest with feed split between February and March | 20 kg | 8 kg | 6 kg | 0 kg |
+| Higher winter demand (22 kg) | 20 kg | 0 kg | 0 kg | 2 kg |
 
-The optional monthly CSV shows demand, opening and closing reserves, harvest, and feed and honey use for each month. In the late-feeding case February has a 1 kg deficit before the March delivery. March demand is fully met and 1 kg of the supplement remains unused at the end of winter.
+The optional monthly CSV shows demand, opening and closing reserves, harvest, and feed and honey use for each month. In the late-feeding case February has a 1 kg deficit before the March delivery. March demand is fully met and 1 kg of the supplement remains unused at the end of winter. Splitting the same amount into 1 kg in February and 5 kg in March covers both shortfalls.
 
-W01 checks the reserve and demand balances across 1-, 3-, 5- and 28-day months. W02 checks that a harvest is limited to the available honey, and that supplementary feed can carry forward to later steps. W03 checks the month when the late-feeding deficit occurs and reconciles the monthly demand and carried reserves.
+W01 checks the reserve and demand balances across 1-, 3-, 5- and 28-day months. W02 checks that a harvest is limited to the available honey, and that supplementary feed can carry forward to later steps. W03 checks when the late-feeding deficit occurs and reconciles the monthly demand and carried reserves. W04 checks that both scheduled deliveries meet demand in their respective months.

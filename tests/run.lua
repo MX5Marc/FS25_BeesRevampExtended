@@ -338,7 +338,9 @@ test('W01 winter reserve scenarios conserve food at all tested month lengths', f
         ['low-reserves'] = { honey = 0, deficit = 8 },
         ['heavy-harvest'] = { honey = 0, deficit = 6 },
         ['heavy-harvest-with-feed'] = { honey = 0, deficit = 0 },
-        ['heavy-harvest-with-late-feed'] = { honey = 0, deficit = 1 }
+        ['heavy-harvest-with-late-feed'] = { honey = 0, deficit = 1 },
+        ['heavy-harvest-with-split-feed'] = { honey = 0, deficit = 0 },
+        ['higher-winter-demand'] = { honey = 0, deficit = 2, demand = 22 }
     }
     for _, days in ipairs(monthLengths) do
         for _, scenario in ipairs(Scenarios.cases) do
@@ -349,8 +351,9 @@ test('W01 winter reserve scenarios conserve food at all tested month lengths', f
             near(label .. ' closing honey', reserves.honeyKg, expected.honey)
             near(label .. ' unmet demand', flow.unmetDemandEquivalentKg, expected.deficit)
             near(label .. ' honey balance', flow.harvestedKg + flow.honeyEatenKg + reserves.honeyKg, scenario.honeyKg)
-            near(label .. ' feed balance', flow.feedUsedEquivalentKg + reserves.feedEquivalentKg, scenario.feedEquivalentKg)
-            near(label .. ' demand balance', flow.honeyEatenKg + flow.feedUsedEquivalentKg + flow.unmetDemandEquivalentKg, 18)
+            near(label .. ' feed balance', flow.feedUsedEquivalentKg + reserves.feedEquivalentKg, flow.feedAddedEquivalentKg)
+            near(label .. ' demand balance', flow.honeyEatenKg + flow.feedUsedEquivalentKg + flow.unmetDemandEquivalentKg,
+                expected.demand or 18)
         end
     end
 end)
@@ -393,6 +396,22 @@ test('W03 the same feed delivered in March leaves a February shortfall', functio
                     row.opening.feedEquivalentKg, late[index - 1].closing.feedEquivalentKg)
             end
         end
+    end
+end)
+
+test('W04 split feed deliveries cover each shortfall without carrying unused feed', function()
+    local Scenarios = require('tests.winter_scenarios')
+    local split = {
+        honeyKg = 20, harvestKg = 8, feedByMonth = { Feb = 1, Mar = 5 }
+    }
+    for _, days in ipairs(monthLengths) do
+        local reserves, totals, timeline = Scenarios.run(split, days)
+        local label = days .. '-day month: '
+        near(label .. 'February feed used', timeline[3].flow.feedUsedEquivalentKg, 1)
+        near(label .. 'March feed used', timeline[4].flow.feedUsedEquivalentKg, 5)
+        near(label .. 'feed delivered across both months', totals.feedAddedEquivalentKg, 6)
+        near(label .. 'unused feed', reserves.feedEquivalentKg, 0)
+        near(label .. 'total shortfall', totals.unmetDemandEquivalentKg, 0)
     end
 end)
 

@@ -10,7 +10,7 @@ if monthly then
         'opening_feed_honey_equivalent_kg,feed_added_honey_equivalent_kg,feed_used_honey_equivalent_kg,closing_feed_honey_equivalent_kg,unmet_demand_honey_equivalent_kg')
 else
     print('scenario,days_per_month,opening_honey_kg,harvested_kg,consumed_honey_kg,closing_honey_kg,' ..
-        'feed_added_honey_equivalent_kg,feed_used_honey_equivalent_kg,closing_feed_honey_equivalent_kg,unmet_demand_honey_equivalent_kg')
+        'feed_added_honey_equivalent_kg,feed_used_honey_equivalent_kg,closing_feed_honey_equivalent_kg,unmet_demand_honey_equivalent_kg,demand_honey_equivalent_kg')
 end
 
 for _, scenario in ipairs(Scenarios.cases) do
@@ -23,8 +23,9 @@ for _, scenario in ipairs(Scenarios.cases) do
                 row.flow.feedUsedEquivalentKg, row.closing.feedEquivalentKg, row.flow.unmetDemandEquivalentKg))
         end
     else
-        print(string.format('%s,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f',
-            scenario.name, days, scenario.honeyKg, totals.harvestedKg, totals.honeyEatenKg, reserves.honeyKg,
-            scenario.feedEquivalentKg, totals.feedUsedEquivalentKg, reserves.feedEquivalentKg, totals.unmetDemandEquivalentKg))
+        print(string.format('%s,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f',
+            scenario.name, days, scenario.honeyKg, totals.harvestedKg, totals.honeyEatenKg,
+            reserves.honeyKg, totals.feedAddedEquivalentKg, totals.feedUsedEquivalentKg, reserves.feedEquivalentKg,
+            totals.unmetDemandEquivalentKg, totals.demandKg))
     end
 end
