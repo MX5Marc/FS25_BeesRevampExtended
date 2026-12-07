@@ -1,6 +1,7 @@
 local Annual = require('tests.annual')
 local Fixture = require('tests.hive_fixture')
 local Hive = PlaceableBeehiveExtended
+local monthLengths = { 1, 3, 5, 28 }
 
 local passed, failed = 0, 0
 local function test(name, run)
@@ -66,7 +67,7 @@ test('B05 dead hive returns zero honey even with nectar present', function()
 end)
 
 test('B06 monthly consumption scales across 1, 3, 5 and 28-day months', function()
-    for _, days in ipairs({ 1, 3, 5, 28 }) do
+    for _, days in ipairs(monthLengths) do
         local hive = Fixture.new({ days = days, bees = 10001, nectar = 10 })
         Fixture.setHour(hive, 12, true, false, 5, false)
         for _ = 1, 24 * days do
@@ -117,6 +118,82 @@ test('B09 interleaved colonies keep separate nectar and population', function()
     near('single-hive population', BeeCare.getBeePopulation(first), 7499.75)
     assert(nectar(first) > 1, 'the first hive should forage in dry weather')
     near('second hive nectar after first hive update', nectar(second), 1.9811243708333333)
+end)
+
+test('B10 winter consumes reserves over time and stays at zero after depletion', function()
+    local monthlyDemand = 0.7549245
+    for _, days in ipairs(monthLengths) do
+        local hive = Fixture.new({ days = days, bees = 10001, nectar = monthlyDemand / 2 })
+        local label = days .. '-day winter month: '
+        -- Warm and sunny deliberately: winter itself must disable collection and conversion.
+        Fixture.setHour(hive, 12, true, true, 20, false)
+        near(label .. 'honey with reserves present', Hive.getHoneyAmountToSpawn(hive), 0)
+        for _ = 1, 6 * days do
+            Hive.onHourChanged(hive)
+        end
+        near(label .. 'remaining nectar after a quarter month', nectar(hive), monthlyDemand / 4)
+        for _ = 1, 18 * days do
+            Hive.onHourChanged(hive)
+            assert(nectar(hive) >= 0, label .. 'nectar fell below zero')
+        end
+        near(label .. 'remaining nectar at month end', nectar(hive), 0)
+        Hive.onHourChanged(hive)
+        near(label .. 'nectar after another hour without food', nectar(hive), 0)
+    end
+end)
+
+test('B11 dry-month nectar collection and feeding scale across month lengths', function()
+    for _, days in ipairs(monthLengths) do
+        local dry = Fixture.new({ days = days, bees = 10001, nectar = 10 })
+        local wet = Fixture.new({ days = days, bees = 10001, nectar = 10 })
+        for hour = 0, 24 * days - 1 do
+            local sun = hour % 24 < 12
+            Fixture.setHour(dry, 7, false, sun, 20, false)
+            Hive.onHourChanged(dry)
+            Fixture.setHour(wet, 7, false, sun, 20, true)
+            Hive.onHourChanged(wet)
+        end
+        near(days .. '-day feeding debit', 10 - nectar(wet), 2.2650755)
+        near(days .. '-day gross collection', nectar(dry) - nectar(wet), 11.880396)
+    end
+end)
+
+test('B12 abundant-reserve honey output scales across month lengths', function()
+    for _, days in ipairs(monthLengths) do
+        local hive = Fixture.new({ days = days, bees = 10001, nectar = 10 })
+        local honey = 0
+        for hour = 0, 24 * days - 1 do
+            Fixture.setHour(hive, 1, false, hour % 24 < 12, 20, false)
+            honey = honey + Hive.getHoneyAmountToSpawn(hive)
+        end
+        near(days .. '-day conversion nectar debit', 10 - nectar(hive), 6.029799)
+        near(days .. '-day honey output', honey, 2.009933)
+    end
+end)
+
+test('B13 current low-reserve conversion caps nectar before scaling', function()
+    local startingNectar = 0.03
+    for _, days in ipairs(monthLengths) do
+        local hive = Fixture.new({ days = days, bees = 10001, nectar = startingNectar })
+        Fixture.setHour(hive, 1, false, true, 20, false)
+        local label = days .. '-day low-reserve conversion: '
+        local expectedDebit = startingNectar / days
+        local honey = Hive.getHoneyAmountToSpawn(hive)
+        local remaining = startingNectar - expectedDebit
+        near(label .. 'first nectar debit', startingNectar - nectar(hive), expectedDebit)
+        near(label .. 'first honey output', honey, expectedDebit / 3)
+        near(label .. 'second honey output', Hive.getHoneyAmountToSpawn(hive), remaining / days / 3)
+        near(label .. 'remaining nectar after second call', nectar(hive), remaining - remaining / days)
+    end
+end)
+
+test('B14 known winter sign defect: zero bees can increase nectar', function()
+    local hive = Fixture.new({ days = 5, bees = 0, state = BeeCare.STATES.DEAD })
+    Fixture.setHour(hive, 12, true, false, 5, false)
+    near('effective population after queen deduction', BeeCare.getBeePopulation(hive), -1)
+    Hive.onHourChanged(hive)
+    near('nectar credited by negative demand', nectar(hive), 0.0000012583333333333333)
+    near('honey output from dead colony', Hive.getHoneyAmountToSpawn(hive), 0)
 end)
 
 print(string.format('%d passed, %d failed', passed, failed))
