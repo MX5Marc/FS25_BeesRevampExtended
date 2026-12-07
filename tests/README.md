@@ -13,9 +13,10 @@ lua tests/winter_topups.lua 5 > winter-feed-topups.csv
 lua tests/lifecycle_report.lua 5 42 > colony-lifecycle.csv
 lua tests/pollination_report.lua 2 > pollination-density.csv
 lua tests/annual_reserves_report.lua 5 42 normal > annual-reserve-projection.csv
+lua tests/harvest_capacity_report.lua 5 42 > november-harvest-capacity.csv
 ```
 
-GitHub Actions generates the eight CSV reports using their defaults, with five-day months for the winter, lifecycle and annual reserve reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
+GitHub Actions generates the nine CSV reports using their defaults, with five-day months for the winter, lifecycle and annual reserve reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
 
 The report takes days per month (1–28), a random seed and a weather profile. Defaults are five days, seed 42 and `normal`. Other profiles are `cold-spring` and `wet-summer`. The CSV contains January through December followed by an annual row. Population and nectar are end-of-period values. Honey output and flight hours are totals for each period.
 
@@ -134,3 +135,5 @@ The harness verifies how much honey is handed to the pallet spawner, including t
 The annual report replays March through February using the production harness's measured monthly forage and requested legacy nectar demand. The projection uses synthetic factors for the conversion from legacy demand to food-equivalent mass, nectar food value, and ripening yield. Each month credits forage, applies feeding, ripens available nectar up to a synthetic capacity outside December–February, and applies the requested harvest. It starts with 2 kg of honey. The legacy honey output is independent of the projection and adds nothing to the projected reserves.
 
 The default report compares no harvest, a request to harvest 32.5 kg in November, and the same harvest with 1 kg of honey-equivalent feed in December. In the normal-weather fixture, the harvest alone leaves about 0.695 kg of unmet winter demand, while the feed covers it. R01 checks all resource balances under the same weather across 1-, 3-, 5- and 28-day months. This is a comparison at monthly resolution with synthetic values. Hourly event order and gameplay calibration require separate validation.
+
+The November harvest-capacity CSV compares the normal, cold-spring, and wet-summer profiles using the no-harvest, no-feed projection. No honey ripens in December–February in this fixture. Its closing February honey balance is therefore the amount that could have been taken in November without increasing the projected shortfall. The CSV also shows any pre-existing winter shortage, which can occur even with zero harvest. R02 verifies the boundary by rerunning at the projected capacity and with another 0.1 kg removed. This is a zero-buffer result for the synthetic scenario.

@@ -593,5 +593,30 @@ test('R01 annual reserve projection reconciles forage, food, ripening and harves
     end
 end)
 
+test('R02 the projected November harvest capacity leaves exactly the simulated winter requirement', function()
+    local Reserves = require('tests.annual_reserves')
+    local function winterWithHarvest(baseline, requestedKg)
+        local timeline = Reserves.run(baseline, Reserves.fixture, { harvestByMonth = { [11] = requestedKg }, feedByMonth = {} })
+        return timeline[10].food.unmetDemandEquivalentKg + timeline[11].food.unmetDemandEquivalentKg +
+            timeline[12].food.unmetDemandEquivalentKg, timeline[12].closing.honeyKg
+    end
+    for name, profile in pairs(Annual.profiles) do
+        local baseline = Annual.run(5, 42, Annual.fixedMonthlyWeather(42, profile))
+        local result = Reserves.novemberHarvestCapacity(baseline, Reserves.fixture)
+        near(name .. ' November honey split', result.novemberHoneyKg, result.harvestCapacityKg + result.winterHoneyEatenKg)
+        assert(result.winterHoneyEatenKg >= 0.1, name .. ' fixture needs a nonzero winter draw')
+        local shortfall, remaining = winterWithHarvest(baseline, result.harvestCapacityKg)
+        near(name .. ' unmet demand at capacity', shortfall, 0)
+        near(name .. ' reserve remaining at capacity', remaining, 0)
+        local beyondCapacity = winterWithHarvest(baseline, result.harvestCapacityKg + 0.1)
+        near(name .. ' incremental shortfall beyond capacity', beyondCapacity, 0.1)
+    end
+
+    local poorForage = Annual.run(5, 42, function(_, temperature) return temperature, 1 end)
+    local result = Reserves.novemberHarvestCapacity(poorForage, Reserves.fixture)
+    near('no simulated harvest capacity after a year without forage', result.harvestCapacityKg, 0)
+    assert(result.winterShortfallEquivalentKg > 0, 'a no-forage year already has a winter shortfall')
+end)
+
 print(string.format('%d passed, %d failed', passed, failed))
 os.exit(failed == 0 and 0 or 1)
