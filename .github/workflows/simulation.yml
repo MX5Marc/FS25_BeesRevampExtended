@@ -22,3 +22,21 @@ jobs:
         run: |
           lua5.4 tests/winter_report.lua > winter-reserves.csv
           lua5.4 tests/winter_report.lua 5 monthly > winter-reserves-monthly.csv
+      - name: Check that each CSV contains data
+        run: |
+          for report in simulation.csv month-length-comparison.csv winter-reserves.csv winter-reserves-monthly.csv; do
+            if [[ ! -s "$report" ]] || [[ "$(wc -l < "$report")" -lt 2 ]]; then
+              echo "::error file=$report::Expected a CSV header and at least one data row"
+              exit 1
+            fi
+          done
+      - name: Upload simulation CSV reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-simulation-reports
+          if-no-files-found: error
+          path: |
+            simulation.csv
+            month-length-comparison.csv
+            winter-reserves.csv
+            winter-reserves-monthly.csv

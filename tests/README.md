@@ -11,6 +11,8 @@ lua tests/winter_report.lua 5 > winter-reserves.csv
 lua tests/winter_report.lua 5 monthly > winter-reserves-monthly.csv
 ```
 
+GitHub Actions generates the four CSV reports using their defaults, with five-day months for both winter reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
+
 The report takes days per month (1–28), a random seed and a weather profile. Defaults are five days, seed 42 and `normal`. Other profiles are `cold-spring` and `wet-summer`. The CSV contains January through December followed by an annual row. Population and nectar are end-of-period values. Honey output and flight hours are totals for each period.
 
 The comparison report runs 1-, 3-, 5- and 28-day months with the same temperature and one seeded rain decision per calendar month. It includes a row for each month and an annual row for each run. The normalized flight-hours column divides flight hours by days per month, so equal weather exposure shows up as equal values. Nectar and honey are still stepped hourly, so differences from callback order or depleted reserves remain visible. The standard report continues to sample rain daily for a more varied weather sequence.
