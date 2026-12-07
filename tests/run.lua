@@ -337,7 +337,8 @@ test('W01 winter reserve scenarios conserve food at all tested month lengths', f
         ['adequate-reserves'] = { honey = 2, deficit = 0 },
         ['low-reserves'] = { honey = 0, deficit = 8 },
         ['heavy-harvest'] = { honey = 0, deficit = 6 },
-        ['heavy-harvest-with-feed'] = { honey = 0, deficit = 0 }
+        ['heavy-harvest-with-feed'] = { honey = 0, deficit = 0 },
+        ['heavy-harvest-with-late-feed'] = { honey = 0, deficit = 1 }
     }
     for _, days in ipairs(monthLengths) do
         for _, scenario in ipairs(Scenarios.cases) do
@@ -366,6 +367,33 @@ test('W02 a harvest is capped by available honey and surplus feed carries forwar
     near('stored feed used in the next step', laterFlow.feedUsedEquivalentKg, 3)
     near('feed reserve after depletion', later.feedEquivalentKg, 0)
     near('unmet demand after depletion', laterFlow.unmetDemandEquivalentKg, 2)
+end)
+
+test('W03 the same feed delivered in March leaves a February shortfall', function()
+    local Scenarios = require('tests.winter_scenarios')
+    local scenariosByName = {}
+    for _, scenario in ipairs(Scenarios.cases) do
+        scenariosByName[scenario.name] = scenario
+    end
+    for _, days in ipairs(monthLengths) do
+        local _, _, timely = Scenarios.run(scenariosByName['heavy-harvest-with-feed'], days)
+        local _, _, late = Scenarios.run(scenariosByName['heavy-harvest-with-late-feed'], days)
+        local label = days .. '-day month: '
+        near(label .. 'same amount of feed', timely[3].feedAddedEquivalentKg, late[4].feedAddedEquivalentKg)
+        near(label .. 'February shortfall with timely feed', timely[3].flow.unmetDemandEquivalentKg, 0)
+        near(label .. 'February shortfall before late delivery', late[3].flow.unmetDemandEquivalentKg, 1)
+        near(label .. 'March shortfall after late delivery', late[4].flow.unmetDemandEquivalentKg, 0)
+        near(label .. 'unused feed after March', late[4].closing.feedEquivalentKg, 1)
+        for index, row in ipairs(late) do
+            near(label .. row.month .. ' demand balance',
+                row.flow.honeyEatenKg + row.flow.feedUsedEquivalentKg + row.flow.unmetDemandEquivalentKg, row.demandKg)
+            if index > 1 then
+                near(label .. row.month .. ' carried honey', row.opening.honeyKg, late[index - 1].closing.honeyKg)
+                near(label .. row.month .. ' carried feed',
+                    row.opening.feedEquivalentKg, late[index - 1].closing.feedEquivalentKg)
+            end
+        end
+    end
 end)
 
 print(string.format('%d passed, %d failed', passed, failed))
