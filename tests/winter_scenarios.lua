@@ -138,4 +138,19 @@ function Scenarios.run(scenario, daysPerMonth)
     return state.reserves, state.totals, state.timeline
 end
 
+function Scenarios.projectTopUps(scenario, daysPerMonth)
+    local _, _, baseline = Scenarios.run(scenario, daysPerMonth)
+    local adjusted = {}
+    for field, value in pairs(scenario) do
+        adjusted[field] = value
+    end
+    adjusted.feedByMonth = {}
+    for _, row in ipairs(baseline) do
+        -- Add food before the month's demand, where the baseline would run short.
+        adjusted.feedByMonth[row.month] = row.feedAddedEquivalentKg + row.flow.unmetDemandEquivalentKg
+    end
+    local _, _, projected = Scenarios.run(adjusted, daysPerMonth)
+    return baseline, projected
+end
+
 return Scenarios

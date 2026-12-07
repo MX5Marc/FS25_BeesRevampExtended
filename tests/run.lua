@@ -497,6 +497,29 @@ test('W07 winter checkpoints replay harvest, deliveries, and partial shortfalls 
     end
 end)
 
+test('W08 projected feed top-ups close shortfalls without cancelling scheduled deliveries', function()
+    local Scenarios = require('tests.winter_scenarios')
+    for _, days in ipairs(monthLengths) do
+        for _, scenario in ipairs(Scenarios.cases) do
+            local baseline, projected = Scenarios.projectTopUps(scenario, days)
+            for month, row in ipairs(baseline) do
+                local revised = projected[month]
+                local label = scenario.name .. ' ' .. row.month .. ' at ' .. days .. ' days: '
+                near(label .. 'top-up matches the uncovered demand',
+                    revised.feedAddedEquivalentKg - row.feedAddedEquivalentKg, row.flow.unmetDemandEquivalentKg)
+                near(label .. 'revised shortfall', revised.flow.unmetDemandEquivalentKg, 0)
+                near(label .. 'harvest preserved', revised.flow.harvestedKg, row.flow.harvestedKg)
+            end
+        end
+        local scenario = { honeyKg = 20, harvestKg = 8, feedByMonth = { Mar = 6 } }
+        local _, projected = Scenarios.projectTopUps(scenario, days)
+        near('projected February delivery', projected[3].feedAddedEquivalentKg, 1)
+        near('original March delivery remains scheduled', projected[4].feedAddedEquivalentKg, 6)
+        near('original input stays unchanged', scenario.feedByMonth.Mar, 6)
+        assert(scenario.feedByMonth.Feb == nil, 'projection overwrote the original schedule')
+    end
+end)
+
 require('tests.nutrition_cases')(test, near, monthLengths)
 
 print(string.format('%d passed, %d failed', passed, failed))

@@ -9,9 +9,10 @@ lua tests/report.lua 5 42 wet-summer > wet-summer.csv
 lua tests/compare_month_lengths.lua 42 normal > month-length-comparison.csv
 lua tests/winter_report.lua 5 > winter-reserves.csv
 lua tests/winter_report.lua 5 monthly > winter-reserves-monthly.csv
+lua tests/winter_topups.lua 5 > winter-feed-topups.csv
 ```
 
-GitHub Actions generates the four CSV reports using their defaults, with five-day months for both winter reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
+GitHub Actions generates the five CSV reports using their defaults, with five-day months for the winter reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
 
 The report takes days per month (1–28), a random seed and a weather profile. Defaults are five days, seed 42 and `normal`. Other profiles are `cold-spring` and `wet-summer`. The CSV contains January through December followed by an annual row. Population and nectar are end-of-period values. Honey output and flight hours are totals for each period.
 
@@ -98,3 +99,7 @@ The winter reports include time spent short of food in simulated months. The sea
 The harness assumes uniform demand within each step and makes scheduled feed available at the start of the step. A partially met step therefore spends only its trailing fraction in shortfall. W06 checks that changing the month length preserves this timing. The late-feeding fixture first runs short five-sixths of the way through February and recovers in March. The low-store fixture starts running short halfway through February and remains short for 1.5 simulated months. These are diagnostics for comparing possible starvation rules. They have no effect on colony state.
 
 W07 stops and resumes the winter prototype from a plain Lua data checkpoint. The checkpoint carries the scenario inputs, next day, reserves, partial month's flows, completed monthly rows, and current shortfall duration. The test resumes after the harvest and on both sides of the March feed delivery. It compares every final field with an uninterrupted run across all four month lengths. This exercises replay of the proposed reserves and diagnostics in memory, independently of FS25 save and multiplayer formats.
+
+### Feed top-up projection
+
+The top-up report reruns each winter scenario with an extra delivery at the start of each month that would otherwise run short. The additional amount matches the baseline shortfall in kg of honey equivalent. Existing deliveries and harvest remain scheduled. In the late-feeding fixture, the projected plan adds 1 kg equivalent in February and retains the original 6 kg delivery in March. The report shows any stored feed left at the end of each month, including surplus from deliveries that the projection leaves in place. W08 checks that the adjusted plans meet demand across all four month lengths. These amounts are estimates for the synthetic fixtures rather than feeding prescriptions or gameplay defaults.
