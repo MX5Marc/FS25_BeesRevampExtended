@@ -457,6 +457,46 @@ test('W06 shortfall onset and duration hold across month lengths and reset when 
     end
 end)
 
+test('W07 winter checkpoints replay harvest, deliveries, and partial shortfalls exactly once', function()
+    local Scenarios = require('tests.winter_scenarios')
+    local function same(actual, expected, path)
+        if type(expected) ~= 'table' then
+            assert(actual == expected, path .. ' differs after restore')
+            return
+        end
+        assert(type(actual) == 'table', path .. ' missing after restore')
+        for key, value in pairs(expected) do
+            same(actual[key], value, path .. '.' .. key)
+        end
+        for key in pairs(actual) do
+            assert(expected[key] ~= nil, path .. '.' .. key .. ' unexpectedly present after restore')
+        end
+    end
+    local cases = {
+        { honeyKg = 20, harvestKg = 8, nectarLitres = 4, nectarValue = 0.25, feedByMonth = { Mar = 6 } },
+        { honeyKg = 10, harvestKg = 0 }
+    }
+    for _, days in ipairs(monthLengths) do
+        for _, scenario in ipairs(cases) do
+            local expectedReserves, expectedTotals, expectedTimeline = Scenarios.run(scenario, days)
+            for _, cut in ipairs({ 1, 3 * days, 3 * days + 1 }) do
+                local original = Scenarios.start(scenario, days)
+                Scenarios.advance(original, cut)
+                local saved = Scenarios.checkpoint(original)
+                Scenarios.advance(original, 4 * days)
+                local restored = Scenarios.checkpoint(saved)
+                Scenarios.advance(restored, 4 * days)
+                local label = string.format('%d days per month, stopped after day %d', days, cut)
+                same(restored.reserves, expectedReserves, label .. ' reserves')
+                same(restored.totals, expectedTotals, label .. ' totals')
+                same(restored.timeline, expectedTimeline, label .. ' timeline')
+                Scenarios.advance(restored, 1)
+                same(restored.totals, expectedTotals, label .. ' totals after the end of winter')
+            end
+        end
+    end
+end)
+
 require('tests.nutrition_cases')(test, near, monthLengths)
 
 print(string.format('%d passed, %d failed', passed, failed))

@@ -32,66 +32,110 @@ local function emptyFlows()
     }
 end
 
-function Scenarios.run(scenario, daysPerMonth)
-    local reserves = { honeyKg = scenario.honeyKg, feedEquivalentKg = 0, nectarLitres = scenario.nectarLitres or 0 }
+function Scenarios.start(scenario, daysPerMonth)
+    assert(type(daysPerMonth) == 'number' and daysPerMonth % 1 == 0 and daysPerMonth >= 1 and daysPerMonth <= 28,
+        'days per month must be an integer from 1 to 28')
     local totals = emptyFlows()
     totals.demandKg = 0
     totals.feedAddedEquivalentKg = 0
     totals.shortfallMonths = 0
     totals.longestShortfallMonths = 0
-    local currentShortfallMonths = 0
-    local timeline = {}
-    local feedByMonth = scenario.feedByMonth or {}
-    local demandByMonth = scenario.demandByMonth or {}
-    for index, month in ipairs(months) do
-        local row = {
+    return {
+        scenario = scenario,
+        daysPerMonth = daysPerMonth,
+        monthIndex = 1,
+        day = 1,
+        reserves = { honeyKg = scenario.honeyKg, feedEquivalentKg = 0, nectarLitres = scenario.nectarLitres or 0 },
+        totals = totals,
+        currentShortfallMonths = 0,
+        timeline = {}
+    }
+end
+
+function Scenarios.checkpoint(state)
+    -- A checkpoint contains only scenario inputs and simulation data.
+    local copy = {}
+    for key, value in pairs(state) do
+        copy[key] = type(value) == 'table' and Scenarios.checkpoint(value) or value
+    end
+    return copy
+end
+
+local function advanceDay(state)
+    local scenario = state.scenario
+    local totals = state.totals
+    local month = months[state.monthIndex]
+    local day = state.day
+    local daysPerMonth = state.daysPerMonth
+    if day == 1 then
+        state.row = {
             month = month.name,
-            demandKg = demandByMonth[month.name] or month.demandKg,
-            opening = reserves,
-            feedAddedEquivalentKg = feedByMonth[month.name] or 0,
+            demandKg = (scenario.demandByMonth or {})[month.name] or month.demandKg,
+            opening = state.reserves,
+            feedAddedEquivalentKg = (scenario.feedByMonth or {})[month.name] or 0,
             flow = emptyFlows(),
             shortfallMonths = 0
         }
-        local dailyDemand = row.demandKg / daysPerMonth
-        for day = 1, daysPerMonth do
-            local harvestKg = index == 1 and day == 1 and scenario.harvestKg or 0
-            local feedEquivalentKg = day == 1 and row.feedAddedEquivalentKg or 0
-            local nextReserves, flow = WinterReserves.step(
-                reserves, dailyDemand, harvestKg, feedEquivalentKg, scenario.nectarValue
-            )
-            reserves = nextReserves
-            for field, amount in pairs(flow) do
-                row.flow[field] = row.flow[field] + amount
-            end
+    end
+    local row = state.row
+    local dailyDemand = row.demandKg / daysPerMonth
+    local harvestKg = state.monthIndex == 1 and day == 1 and scenario.harvestKg or 0
+    local feedEquivalentKg = day == 1 and row.feedAddedEquivalentKg or 0
+    local nextReserves, flow = WinterReserves.step(
+        state.reserves, dailyDemand, harvestKg, feedEquivalentKg, scenario.nectarValue
+    )
+    state.reserves = nextReserves
+    for field, amount in pairs(flow) do
+        row.flow[field] = row.flow[field] + amount
+    end
 
-            -- With all food available at the start and demand spread uniformly,
-            -- the shortfall occupies the trailing fraction of the step.
-            local fraction = dailyDemand > 0 and flow.unmetDemandEquivalentKg / dailyDemand or 0
-            if fraction < 1 - 1e-10 then
-                currentShortfallMonths = 0
-            end
-            if fraction > 1e-10 then
-                local duration = fraction / daysPerMonth
-                row.shortfallMonths = row.shortfallMonths + duration
-                currentShortfallMonths = currentShortfallMonths + duration
-                totals.longestShortfallMonths = math.max(totals.longestShortfallMonths, currentShortfallMonths)
-                row.firstShortfallMonthFraction = row.firstShortfallMonthFraction or (day - fraction) / daysPerMonth
-                if totals.firstShortfallMonth == nil then
-                    totals.firstShortfallMonth = month.name
-                    totals.firstShortfallMonthFraction = row.firstShortfallMonthFraction
-                end
-            end
+    -- With all food available at the start and demand spread uniformly,
+    -- the shortfall occupies the trailing fraction of the step.
+    local fraction = dailyDemand > 0 and flow.unmetDemandEquivalentKg / dailyDemand or 0
+    if fraction < 1 - 1e-10 then
+        state.currentShortfallMonths = 0
+    end
+    if fraction > 1e-10 then
+        local duration = fraction / daysPerMonth
+        row.shortfallMonths = row.shortfallMonths + duration
+        state.currentShortfallMonths = state.currentShortfallMonths + duration
+        totals.longestShortfallMonths = math.max(totals.longestShortfallMonths, state.currentShortfallMonths)
+        row.firstShortfallMonthFraction = row.firstShortfallMonthFraction or (day - fraction) / daysPerMonth
+        if totals.firstShortfallMonth == nil then
+            totals.firstShortfallMonth = month.name
+            totals.firstShortfallMonthFraction = row.firstShortfallMonthFraction
         end
+    end
+
+    if day == daysPerMonth then
         for field, amount in pairs(row.flow) do
             totals[field] = totals[field] + amount
         end
         totals.demandKg = totals.demandKg + row.demandKg
         totals.feedAddedEquivalentKg = totals.feedAddedEquivalentKg + row.feedAddedEquivalentKg
         totals.shortfallMonths = totals.shortfallMonths + row.shortfallMonths
-        row.closing = reserves
-        timeline[index] = row
+        row.closing = state.reserves
+        state.timeline[state.monthIndex] = row
+        state.row = nil
+        state.monthIndex = state.monthIndex + 1
+        state.day = 1
+    else
+        state.day = day + 1
     end
-    return reserves, totals, timeline
+end
+
+function Scenarios.advance(state, days)
+    assert(type(days) == 'number' and days % 1 == 0 and days >= 0, 'days to advance must be a nonnegative integer')
+    for _ = 1, days do
+        if state.monthIndex > #months then break end
+        advanceDay(state)
+    end
+end
+
+function Scenarios.run(scenario, daysPerMonth)
+    local state = Scenarios.start(scenario, daysPerMonth)
+    Scenarios.advance(state, #months * daysPerMonth)
+    return state.reserves, state.totals, state.timeline
 end
 
 return Scenarios
