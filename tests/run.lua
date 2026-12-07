@@ -340,7 +340,9 @@ test('W01 winter reserve scenarios conserve food at all tested month lengths', f
         ['heavy-harvest-with-feed'] = { honey = 0, deficit = 0 },
         ['heavy-harvest-with-late-feed'] = { honey = 0, deficit = 1 },
         ['heavy-harvest-with-split-feed'] = { honey = 0, deficit = 0 },
-        ['higher-winter-demand'] = { honey = 0, deficit = 2, demand = 22 }
+        ['higher-winter-demand'] = { honey = 0, deficit = 2, demand = 22 },
+        ['heavy-harvest-with-nectar'] = { honey = 0, deficit = 4 },
+        ['heavy-harvest-with-nectar-and-feed'] = { honey = 0, deficit = 0 }
     }
     for _, days in ipairs(monthLengths) do
         for _, scenario in ipairs(Scenarios.cases) do
@@ -352,7 +354,9 @@ test('W01 winter reserve scenarios conserve food at all tested month lengths', f
             near(label .. ' unmet demand', flow.unmetDemandEquivalentKg, expected.deficit)
             near(label .. ' honey balance', flow.harvestedKg + flow.honeyEatenKg + reserves.honeyKg, scenario.honeyKg)
             near(label .. ' feed balance', flow.feedUsedEquivalentKg + reserves.feedEquivalentKg, flow.feedAddedEquivalentKg)
-            near(label .. ' demand balance', flow.honeyEatenKg + flow.feedUsedEquivalentKg + flow.unmetDemandEquivalentKg,
+            near(label .. ' nectar balance', flow.nectarUsedLitres + reserves.nectarLitres, scenario.nectarLitres or 0)
+            near(label .. ' demand balance',
+                flow.nectarUsedEquivalentKg + flow.honeyEatenKg + flow.feedUsedEquivalentKg + flow.unmetDemandEquivalentKg,
                 expected.demand or 18)
         end
     end
@@ -413,6 +417,22 @@ test('W04 split feed deliveries cover each shortfall without carrying unused fee
         near(label .. 'unused feed', reserves.feedEquivalentKg, 0)
         near(label .. 'total shortfall', totals.unmetDemandEquivalentKg, 0)
     end
+end)
+
+test('W05 nectar, feed, and stored honey cover demand in sequence', function()
+    local WinterReserves = require('tests.winter_reserves')
+    local opening = { nectarLitres = 4, honeyKg = 4, feedEquivalentKg = 0 }
+    local closing, flow = WinterReserves.step(opening, 3, 1, 0.5, 0.25)
+    near('nectar reserve used first', flow.nectarUsedLitres, 4)
+    near('demand covered by nectar', flow.nectarUsedEquivalentKg, 1)
+    near('demand covered by feed', flow.feedUsedEquivalentKg, 0.5)
+    near('honey covers only the remaining demand', flow.honeyEatenKg, 1.5)
+    near('remaining honey after harvest and feeding', closing.honeyKg, 1.5)
+    near('unmet demand', flow.unmetDemandEquivalentKg, 0)
+
+    local _, nectarOnly = WinterReserves.step(opening, 0.5, 0, 1, 0.25)
+    near('supplement unused while nectar is sufficient', nectarOnly.feedUsedEquivalentKg, 0)
+    near('honey unused while nectar is sufficient', nectarOnly.honeyEatenKg, 0)
 end)
 
 require('tests.nutrition_cases')(test, near, monthLengths)

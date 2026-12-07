@@ -8,7 +8,12 @@ Scenarios.cases = {
     { name = 'heavy-harvest-with-feed', honeyKg = 20, harvestKg = 8, feedByMonth = { Feb = 6 } },
     { name = 'heavy-harvest-with-late-feed', honeyKg = 20, harvestKg = 8, feedByMonth = { Mar = 6 } },
     { name = 'heavy-harvest-with-split-feed', honeyKg = 20, harvestKg = 8, feedByMonth = { Feb = 1, Mar = 5 } },
-    { name = 'higher-winter-demand', honeyKg = 20, harvestKg = 0, demandByMonth = { Jan = 6, Feb = 8 } }
+    { name = 'higher-winter-demand', honeyKg = 20, harvestKg = 0, demandByMonth = { Jan = 6, Feb = 8 } },
+    { name = 'heavy-harvest-with-nectar', honeyKg = 20, harvestKg = 8, nectarLitres = 8, nectarValue = 0.25 },
+    {
+        name = 'heavy-harvest-with-nectar-and-feed', honeyKg = 20, harvestKg = 8,
+        nectarLitres = 8, nectarValue = 0.25, feedByMonth = { Feb = 4 }
+    }
 }
 
 -- Synthetic demand from December to March. Values exercise the accounting,
@@ -21,11 +26,14 @@ local months = {
 }
 
 local function emptyFlows()
-    return { harvestedKg = 0, honeyEatenKg = 0, feedUsedEquivalentKg = 0, unmetDemandEquivalentKg = 0 }
+    return {
+        harvestedKg = 0, honeyEatenKg = 0, feedUsedEquivalentKg = 0, unmetDemandEquivalentKg = 0,
+        nectarUsedLitres = 0, nectarUsedEquivalentKg = 0
+    }
 end
 
 function Scenarios.run(scenario, daysPerMonth)
-    local reserves = { honeyKg = scenario.honeyKg, feedEquivalentKg = 0 }
+    local reserves = { honeyKg = scenario.honeyKg, feedEquivalentKg = 0, nectarLitres = scenario.nectarLitres or 0 }
     local totals = emptyFlows()
     totals.demandKg = 0
     totals.feedAddedEquivalentKg = 0
@@ -44,7 +52,7 @@ function Scenarios.run(scenario, daysPerMonth)
             local harvestKg = index == 1 and day == 1 and scenario.harvestKg or 0
             local feedEquivalentKg = day == 1 and row.feedAddedEquivalentKg or 0
             local nextReserves, flow = WinterReserves.step(
-                reserves, row.demandKg / daysPerMonth, harvestKg, feedEquivalentKg
+                reserves, row.demandKg / daysPerMonth, harvestKg, feedEquivalentKg, scenario.nectarValue
             )
             reserves = nextReserves
             for field, amount in pairs(flow) do
