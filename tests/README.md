@@ -121,3 +121,9 @@ F01–F04 load the crop table through the production mission entry point and exe
 The influence calculation uses the last fruit index cached by a positive-area harvest at a known field. It prefers `areaInHa` to `totalFieldArea`, then divides the selected value by 10,000 if it exceeds 1,000, even when it came from `areaInHa`. The heuristic cannot determine the units of every map's area value. These tests confirm the Lua calculation and displayed bonus under controlled inputs. Actual crop rotation, engine harvest output, multiplayer field caches, and map-specific area units remain FS25 integration checks.
 
 The pollination CSV compares zero to 24 eligible hive units against a two-hectare field by default. It records the crop target, the influence factor, the displayed percentage, and the diagnostic excess. On that field, six units reach canola's 30% cap and eight reach sunflower's 80% cap. Potato and wheat remain at zero in this fixture.
+
+### Honey output routing
+
+O01–O04 exercise the current `updateBeehivesOutput` callback with real hive conversion logic and stand-ins for each farm's pallet spawner. A farm-only update credits only that farm's hives. A full server update routes each hive to its owner. If the farm has no spawner, the callback skips conversion and retains the nectar for a later update. The client path skips the entire update. Winter, young and dead hives contribute zero and retain their nectar.
+
+The harness verifies how much honey is handed to the pallet spawner, including that a hive with an empty reserve cannot credit the farm twice. FS25 still controls pallet creation, capacity, and the timing of output callbacks. The standalone winter reserve model does not alter this routing.
