@@ -82,3 +82,9 @@ W01 checks the reserve and demand balances across 1-, 3-, 5- and 28-day months. 
 The caller supplies the demand for the elapsed step in kg of honey equivalent and the nectar food value in kg of honey equivalent per litre. The test fixture uses a synthetic value of 0.25 kg equivalent per litre. This parameter represents the food value of nectar in the scenario. The existing 3:1 nectar-to-honey production ratio describes processing volume and is independent of this parameter.
 
 N01–N04 check a surplus of nectar, a mid-step switch to honey, exhaustion of both stores, and conservation across all four month lengths. The winter reports also exercise this feeding step. For scenarios with all three resources, the fixture uses nectar, then available supplementary feed, then stored honey. This preserves the earlier feed-before-honey comparison when nectar is absent. The report displays the nectar debit in litres and its contribution to demand in kg of honey equivalent. The scenario priority and food value apply only to the standalone model.
+
+### From nectar to harvestable stores
+
+The standalone ripening step caps conversion at the smaller of the caller's conversion capacity and available nectar. It debits litres of nectar and credits kilograms of stored honey at a separately supplied yield. The feeding model still uses its own nectar food value. The fixture's 0.5 kg of honey per litre of nectar is synthetic and is independent of both the 0.25 kg-equivalent food value and the live mod's legacy volume ratio.
+
+N05 covers capacity-limited, reserve-limited and empty conversion. N06 follows a season from collected nectar through two ripening steps and an autumn feed debit. It starts winter with 9 kg of honey and no nectar. A 1 kg harvest leaves exactly enough for the synthetic 8 kg winter demand, while a 3 kg harvest leaves a 2 kg shortfall. The test checks that all nectar and honey debits and credits reconcile in both cases.

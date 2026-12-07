@@ -62,4 +62,43 @@ return function(test, near, monthLengths)
             near(label .. 'total unmet demand in kg equivalent', unmet, 1)
         end
     end)
+
+    test('N05 ripening is limited by processing capacity and available nectar', function()
+        local opening = { nectarLitres = 3, honeyKg = 1, feedEquivalentKg = 2 }
+        local first, firstFlow = Nutrition.ripen(opening, 2, 0.5)
+        near('capacity-limited nectar debit', firstFlow.nectarConvertedLitres, 2)
+        near('honey produced at configured yield', firstFlow.honeyProducedKg, 1)
+        near('remaining nectar', first.nectarLitres, 1)
+        near('stored feed carried through ripening', first.feedEquivalentKg, 2)
+
+        local second, secondFlow = Nutrition.ripen(first, 6, 0.5)
+        near('reserve-limited nectar debit', secondFlow.nectarConvertedLitres, 1)
+        near('honey produced from the remaining nectar', secondFlow.honeyProducedKg, 0.5)
+        near('total honey stored', second.honeyKg, 2.5)
+        local empty, emptyFlow = Nutrition.ripen(second, 6, 0.5)
+        near('no honey produced after nectar is exhausted', emptyFlow.honeyProducedKg, 0)
+        near('honey retained after an empty conversion', empty.honeyKg, 2.5)
+    end)
+
+    test('N06 late-season harvest determines how much stored honey is available in winter', function()
+        local WinterReserves = require('tests.winter_reserves')
+        -- Represent 17 L of foraging added to an existing 3 L of nectar.
+        local collected = { nectarLitres = 20, honeyKg = 1 }
+        local summer, summerFlow = Nutrition.ripen(collected, 12, 0.5)
+        local autumn, food = Nutrition.consume(summer, 1, nectarValue)
+        local openingWinter, autumnFlow = Nutrition.ripen(autumn, 10, 0.5)
+        near('collected nectar accounted for by conversion and feeding',
+            summerFlow.nectarConvertedLitres + food.nectarUsedLitres + autumnFlow.nectarConvertedLitres, 20)
+        near('honey accumulated from both ripening steps',
+            openingWinter.honeyKg, collected.honeyKg + summerFlow.honeyProducedKg + autumnFlow.honeyProducedKg)
+        near('nectar entering winter', openingWinter.nectarLitres, 0)
+        near('honey entering winter before harvest', openingWinter.honeyKg, 9)
+
+        local closing, managed = WinterReserves.step(openingWinter, 8, 1, 0)
+        local heavyClosing, heavy = WinterReserves.step(openingWinter, 8, 3, 0)
+        near('lighter harvest leaves enough food', managed.unmetDemandEquivalentKg, 0)
+        near('heavier harvest creates a winter shortfall', heavy.unmetDemandEquivalentKg, 2)
+        near('lighter harvest honey balance', managed.harvestedKg + managed.honeyEatenKg + closing.honeyKg, 9)
+        near('heavier harvest honey balance', heavy.harvestedKg + heavy.honeyEatenKg + heavyClosing.honeyKg, 9)
+    end)
 end

@@ -8,6 +8,25 @@ local function quantity(name, value)
     return value
 end
 
+function ColonyNutrition.ripen(reserves, capacityLitres, honeyKgPerNectarLitre)
+    local nectar = quantity('nectar reserve', reserves.nectarLitres)
+    local honey = quantity('honey reserve', reserves.honeyKg)
+    local feed = quantity('feed reserve', reserves.feedEquivalentKg or 0)
+    local yield = quantity('honey yield', honeyKgPerNectarLitre)
+    assert(yield > 0, 'honey yield must be positive')
+
+    local nectarConverted = math.min(nectar, quantity('conversion capacity', capacityLitres))
+    local honeyProduced = nectarConverted * yield
+    return {
+        nectarLitres = nectar - nectarConverted,
+        honeyKg = honey + honeyProduced,
+        feedEquivalentKg = feed
+    }, {
+        nectarConvertedLitres = nectarConverted,
+        honeyProducedKg = honeyProduced
+    }
+end
+
 function ColonyNutrition.consume(reserves, demandEquivalentKg, nectarEquivalentKgPerLitre)
     local nectar = quantity('nectar reserve', reserves.nectarLitres)
     local honey = quantity('honey reserve', reserves.honeyKg)
