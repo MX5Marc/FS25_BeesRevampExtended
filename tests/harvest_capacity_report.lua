@@ -9,7 +9,7 @@ assert(not arg[3], 'usage: lua tests/harvest_capacity_report.lua [days] [seed]')
 
 print('weather_profile,days_per_month,seed,november_honey_kg,winter_honey_eaten_kg,' ..
     'winter_shortfall_honey_equivalent_kg,november_harvest_capacity_kg')
-for _, profile in ipairs({ 'normal', 'cold-spring', 'wet-summer' }) do
+for _, profile in ipairs({ 'normal', 'cold-spring', 'wet-summer', 'dry-summer' }) do
     local baseline = Annual.run(days, seed, Annual.fixedMonthlyWeather(seed, Annual.profiles[profile]))
     local projection = Reserves.novemberHarvestCapacity(baseline, Reserves.fixture)
     print(string.format('%s,%d,%d,%.9f,%.9f,%.9f,%.9f', profile, days, seed, projection.novemberHoneyKg,

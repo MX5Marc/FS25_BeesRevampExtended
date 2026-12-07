@@ -9,8 +9,15 @@ Annual.profiles = {
     end,
     ['wet-summer'] = function(month, temperature)
         return temperature, month >= 6 and month <= 8 and 0.85 or 0.20
+    end,
+    ['dry-summer'] = function(month, temperature)
+        return temperature, (month < 6 or month > 8) and 0.20 or 0
     end
 }
+
+function Annual.profile(name)
+    return assert(Annual.profiles[name], 'unknown weather profile: ' .. name)
+end
 
 local function nextSeed(seed)
     return (seed * 16807.0) % 2147483647

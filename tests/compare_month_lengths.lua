@@ -1,9 +1,8 @@
 local Annual = require('tests.annual')
 
 local seed = tonumber(arg[1] or '42')
-local profile = Annual.profiles[arg[2] or 'normal']
+local profile = Annual.profile(arg[2] or 'normal')
 assert(seed and seed % 1 == 0 and seed >= 1 and seed < 2147483647, 'seed must be an integer from 1 to 2147483646')
-assert(profile, 'profile must be normal, cold-spring, or wet-summer')
 assert(not arg[3], 'usage: lua tests/compare_month_lengths.lua [seed] [profile]')
 
 local weather = Annual.fixedMonthlyWeather(seed, profile)

@@ -588,6 +588,7 @@ test('R01 annual reserve projection reconciles forage, food, ripening and harves
             if expected then near('matched-weather month-length comparison', shortfall, expected[management.name]) end
         end
         expected = expected or unmet
+        near('unharvested colony meets the full simulated annual demand', unmet['no-harvest'], 0)
         assert(unmet['heavy-harvest'] > unmet['no-harvest'], 'heavy harvest should worsen the fixture shortfall')
         assert(unmet['heavy-harvest-with-feed'] < unmet['heavy-harvest'], 'feeding should relieve the fixture shortfall')
     end
@@ -616,6 +617,46 @@ test('R02 the projected November harvest capacity leaves exactly the simulated w
     local result = Reserves.novemberHarvestCapacity(poorForage, Reserves.fixture)
     near('no simulated harvest capacity after a year without forage', result.harvestCapacityKg, 0)
     assert(result.winterShortfallEquivalentKg > 0, 'a no-forage year already has a winter shortfall')
+end)
+
+test('B20 exceptionally dry summer raises collection and honey output without changing demand', function()
+    local normal, normalYear = Annual.run(5, 42, Annual.profiles.normal)
+    local dry, dryYear = Annual.run(5, 42, Annual.profiles['dry-summer'])
+    near('July reaches the daylight limit', dry[7].flightHours, 5 * 12)
+    assert(dry[7].flow.collected > normal[7].flow.collected, 'dry July did not increase gross nectar collection')
+    assert(dry[7].honey > normal[7].honey, 'dry July did not increase honey output')
+    assert(dryYear.honey > normalYear.honey, 'extra summer flight did not increase annual honey output')
+    for month, row in ipairs(dry) do
+        near('weather does not change this fixture population', row.population, normal[month].population)
+        near('food demand is unchanged by the summer rain fixture',
+            row.flow.consumed + row.flow.unmetDemand, normal[month].flow.consumed + normal[month].flow.unmetDemand)
+    end
+end)
+
+test('W09 interleaving two winters preserves each colony balance and delivery schedule', function()
+    local Scenarios = require('tests.winter_scenarios')
+    local fed = { honeyKg = 20, harvestKg = 8, feedByMonth = { Feb = 6 } }
+    local unfed = { honeyKg = 10, harvestKg = 0 }
+    for _, days in ipairs(monthLengths) do
+        local first = Scenarios.start(fed, days)
+        local second = Scenarios.start(unfed, days)
+        for _ = 1, 4 * days do
+            Scenarios.advance(first, 1)
+            Scenarios.advance(second, 1)
+        end
+        for _, state in ipairs({ first, second }) do
+            local reserves, totals, timeline = Scenarios.run(state.scenario, days)
+            near('interleaved closing honey', state.reserves.honeyKg, reserves.honeyKg)
+            near('interleaved closing feed', state.reserves.feedEquivalentKg, reserves.feedEquivalentKg)
+            near('interleaved season unmet demand', state.totals.unmetDemandEquivalentKg, totals.unmetDemandEquivalentKg)
+            for index, row in ipairs(state.timeline) do
+                near('interleaved monthly feed delivery', row.feedAddedEquivalentKg, timeline[index].feedAddedEquivalentKg)
+                near('interleaved monthly shortfall', row.flow.unmetDemandEquivalentKg, timeline[index].flow.unmetDemandEquivalentKg)
+            end
+        end
+        near('fed colony meets winter demand', first.totals.unmetDemandEquivalentKg, 0)
+        near('unfed colony keeps its own shortfall', second.totals.unmetDemandEquivalentKg, 8)
+    end
 end)
 
 print(string.format('%d passed, %d failed', passed, failed))
