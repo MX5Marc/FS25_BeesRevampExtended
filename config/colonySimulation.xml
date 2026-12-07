@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<colonySimulation
+    nectarPerFlightMl="0.05"
+    flightsPerHour="2.0"
+    flyingBeeFraction="0.66"
+    daytimeHouseBeeFraction="0.34"
+    legacyConsumptionPerBeePerMonth="0.000453"
+    nectarLitresPerHoneyLitre="3.0"
+/>

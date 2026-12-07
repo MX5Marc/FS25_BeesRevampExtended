@@ -15,6 +15,7 @@ local modName = g_currentModName or 'unknown'
 local modEnvironment
 
 source(modDirectory .. 'src/brutils.lua')
+source(modDirectory .. 'src/colonysimulation.lua')
 source(modDirectory .. 'src/event/swarmcontrolevent.lua')
 source(modDirectory .. 'src/activatables/swarmcontrolactivatable.lua')
 source(modDirectory .. 'src/beehivesystemextended.lua')
@@ -32,6 +33,8 @@ print('BeesRevamp INFO: Hive inspection source completed')
 ---Mission00 is loading
 ---@param mission table (Mission00)
 local function load(mission)
+    ColonySimulation.loadConfig(modDirectory .. 'config/colonySimulation.xml')
+
     -- Patch beehive store items
     local beehivePatchMeta = {
         CATEGORY = 'BEEHIVES',

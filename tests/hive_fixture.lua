@@ -1,6 +1,7 @@
 -- Supply only the engine interfaces used by the callbacks under test.
 g_brUtils = {
     logDebug = function() end,
+    logInfo = function() end,
     getModText = function() return '%s' end,
     getStockPeriod = function()
         return g_currentMission.environment.currentPeriod
@@ -14,6 +15,7 @@ g_i18n = {
 Season = { WINTER = 4 }
 Class = function() return {} end
 
+dofile('src/colonysimulation.lua')
 dofile('src/beehivesystemextended.lua')
 dofile('src/beecare.lua')
 dofile('src/placeablebeehiveextended.lua')
@@ -23,6 +25,8 @@ local Fixture = {}
 function Fixture.new(options)
     local environment = {
         currentPeriod = 1,
+        currentYear = 1,
+        daysPerPeriod = options.days or 5,
         timeAdjustment = 1 / (options.days or 5),
         weather = {
             getIsRaining = function(weather) return weather.raining end,
@@ -35,8 +39,15 @@ function Fixture.new(options)
         isServer = options.isServer ~= false,
         spec_beehive = system,
         spec_beecare = {
+            environment = environment,
             bees = options.bees or BeeCare.DEFAULT_BEE_VALUE,
             state = options.state or BeeCare.STATES.ECONOMIC_HIVE,
+            lastOxucare = '',
+            placedDay = '',
+            swarmed = false,
+            swarmPressure = false,
+            monthlyPressureCheck = false,
+            updateInfoTables = function() end,
             getBeePopulation = function()
                 return BeeCare.getBeePopulation(hive)
             end

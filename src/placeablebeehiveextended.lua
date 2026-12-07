@@ -25,13 +25,6 @@ PlaceableBeehiveExtended = {
         ['bff790c871a3f21560dc4578d45911f1'] = 10,  -- Stock lvl 4
         ['6a07bd8c629f80689ce6a79e67693da5'] = 33,  -- Stock lvl 5
     },
-    NECTAR_PER_BEE_IN_MILLILITER = 0.05,           -- 50ul (mikroliter)
-    BEE_FLIGHTS_PER_HOUR = 2.0,
-    BEE_HONEY_CONSUMATION_PER_MONTH = 0.000453,
-    FLYING_BEES_PERCENTAGE = 0.66,
-    HOUSE_BEES_PERCENTAGE = 0.34,
-    RATIO_HONEY_KG_TO_LITER = 1.4,
-    RATIO_HONEY_LITER_TO_NECTAR = 3.0,
     ACTION_RADIUS = 500
 }
 
@@ -254,10 +247,7 @@ function PlaceableBeehiveExtended:onHourChanged()
         ---
         --- Produce Nectar!
         if specBeeHive.isFxActive and specBeeCare.state == BeeCare.STATES.ECONOMIC_HIVE then
-            local flyingBees = specBeeCare:getBeePopulation() * PlaceableBeehiveExtended.FLYING_BEES_PERCENTAGE
-            local nectarInMlPerHour = flyingBees * PlaceableBeehiveExtended.NECTAR_PER_BEE_IN_MILLILITER *
-                PlaceableBeehiveExtended.BEE_FLIGHTS_PER_HOUR
-            local nectarInLiterPerHour = nectarInMlPerHour / 1000
+            local nectarInLiterPerHour = ColonySimulation.collectionRate(specBeeCare:getBeePopulation())
 
             g_brUtils:logDebug('Produce.Nectar: ' .. nectarInLiterPerHour)
 
@@ -266,14 +256,11 @@ function PlaceableBeehiveExtended:onHourChanged()
 
         ---
         --- Consume Nectar/Honey!
-        local bees = math.max(0, specBeeCare:getBeePopulation())
-        local honeyForBeesPerMonth = (bees * PlaceableBeehiveExtended.BEE_HONEY_CONSUMATION_PER_MONTH) /
-            PlaceableBeehiveExtended.RATIO_HONEY_LITER_TO_NECTAR
-        local honeyForBeesPerHour = honeyForBeesPerMonth / 24
+        local nectarForBeesPerHour = ColonySimulation.consumptionRate(specBeeCare:getBeePopulation())
 
-        g_brUtils:logDebug('Consume.Nectar: ' .. honeyForBeesPerHour)
+        g_brUtils:logDebug('Consume.Nectar: ' .. nectarForBeesPerHour)
 
-        spec:updateNectar(-honeyForBeesPerHour)
+        spec:updateNectar(-nectarForBeesPerHour)
     end
 
     self:raiseDirtyFlags(spec.dirtyFlag)
@@ -311,20 +298,11 @@ function PlaceableBeehiveExtended:getHoneyAmountToSpawn(superFunc)
     --- Transform nectar into honey!
     if specBeeHive.isProductionActive and specBeeCare.state == BeeCare.STATES.ECONOMIC_HIVE then
         if spec.nectar > 0 then
-            local houseBees = specBeeCare:getBeePopulation() * PlaceableBeehiveExtended.HOUSE_BEES_PERCENTAGE
-            if spec.environment.isSunOn == false then
-                --- double the house bees by night
-                houseBees = specBeeCare:getBeePopulation()
-            end
-
-            local nectarInMlPerHour = houseBees * PlaceableBeehiveExtended.NECTAR_PER_BEE_IN_MILLILITER
-            local timeAdjustment = spec.environment.timeAdjustment
-            -- updateNectar scales its input, so express the reserve in the same units as the rate.
-            local nectarInLiterPerHour = math.min(nectarInMlPerHour / 1000, spec.nectar / timeAdjustment)
-
+            local nectarInLiterPerHour, honeyLitres = ColonySimulation.convert(
+                specBeeCare:getBeePopulation(), spec.nectar, spec.environment.timeAdjustment, spec.environment.isSunOn
+            )
             spec:updateNectar(-nectarInLiterPerHour)
-
-            return (nectarInLiterPerHour * timeAdjustment) / PlaceableBeehiveExtended.RATIO_HONEY_LITER_TO_NECTAR
+            return honeyLitres
         end
     end
 

@@ -1,0 +1,126 @@
+local Fixture = require('tests.hive_fixture')
+local Hive = PlaceableBeehiveExtended
+local Care = BeeCare
+
+local function xmlFixture()
+    local values = {}
+    local xml = {}
+    local function register(valueType, luaType)
+        xml['set' .. valueType] = function(_, key, value)
+            assert(type(value) == luaType, 'invalid XML value at ' .. key)
+            values[key] = value
+        end
+        xml['get' .. valueType] = function(_, key, default)
+            if values[key] ~= nil then return values[key] end
+            return default
+        end
+    end
+    register('Int', 'number')
+    register('Float', 'number')
+    register('Bool', 'boolean')
+    register('Value', 'string')
+    return xml
+end
+
+local function serverHive()
+    local hive = Fixture.new({ bees = 15001, nectar = 2.375 })
+    local care = hive.spec_beecare
+    care.placedDay = 'Y1M1D0'
+    care.lastOxucare = 'Y0M10D0'
+    care.swarmed = true
+    care.monthlyPressureCheck = true
+    return hive
+end
+
+local function assertState(actual, expected)
+    for _, key in ipairs({
+        'bees', 'state', 'placedDay', 'lastOxucare', 'swarmed', 'swarmPressure', 'monthlyPressureCheck'
+    }) do
+        assert(actual.spec_beecare[key] == expected.spec_beecare[key], 'colony state differs at ' .. key)
+    end
+    assert(actual.spec_beehiveextended.nectar == expected.spec_beehiveextended.nectar, 'nectar differs after restore')
+end
+
+local function withTypedStreams(run)
+    local original = {}
+    for _, valueType in ipairs({ 'UInt16', 'UInt8', 'String', 'Bool', 'Float32' }) do
+        local writeName, readName = 'streamWrite' .. valueType, 'streamRead' .. valueType
+        original[writeName] = rawget(_G, writeName) or false
+        original[readName] = rawget(_G, readName) or false
+        _G[writeName] = function(stream, value)
+            stream[#stream + 1] = { type = valueType, value = value }
+        end
+        _G[readName] = function(stream)
+            stream.readCount = (stream.readCount or 0) + 1
+            local item = stream[stream.readCount]
+            assert(item and item.type == valueType, 'wrong stream type at position ' .. stream.readCount)
+            return item.value
+        end
+    end
+    local ok, message = xpcall(run, debug.traceback)
+    for name, value in pairs(original) do
+        _G[name] = value or nil
+    end
+    if not ok then error(message, 0) end
+end
+
+return function(test)
+    test('P01 save and reload preserve existing nectar and colony fields', function()
+        local source = serverHive()
+        local target = Fixture.new({})
+        local xml = xmlFixture()
+        Care.saveToXMLFile(source, xml, 'care')
+        Hive.saveToXMLFile(source, xml, 'nectar')
+        Care.loadFromXMLFile(target, xml, 'care')
+        Hive.loadFromXMLFile(target, xml, 'nectar')
+        assertState(target, source)
+        assert(target.spec_beehiveextended.infoTableNectar.text == '2.38', 'nectar display was not refreshed')
+    end)
+
+    test('P02 old saves keep defaults for missing fields and repair overdue young hives', function()
+        local hive = Fixture.new({ state = Care.STATES.YOUNG_HIVE })
+        local xml = xmlFixture()
+        xml:setValue('care#placedDay', 'Y1M1D0')
+        xml:setBool('care#swarmPressure', true)
+        Fixture.setHour(hive, 6, false, true, 20, false)
+        Care.loadFromXMLFile(hive, xml, 'care')
+        Hive.loadFromXMLFile(hive, xml, 'nectar')
+        local care = hive.spec_beecare
+        assert(care.state == Care.STATES.YOUNG_HIVE, 'a five-period-old hive matured early')
+        assert(care.bees == Care.DEFAULT_BEE_VALUE and not care.monthlyPressureCheck, 'missing fields lost defaults')
+        assert(hive.spec_beehiveextended.nectar == 0, 'missing nectar changed the initial balance')
+
+        Fixture.setHour(hive, 7, false, true, 20, false)
+        Care.loadFromXMLFile(hive, xml, 'care')
+        assert(care.state == Care.STATES.ECONOMIC_HIVE, 'the overdue young hive was not repaired')
+        assert(care.bees >= Care.DEFAULT_BEE_VALUE and care.bees <= Care.DEFAULT_BEE_VALUE_MAX, 'repaired population is outside the existing range')
+        assert(not care.swarmPressure, 'maturation retained stale swarm pressure')
+    end)
+
+    test('P03 initial and update streams preserve client nectar and colony state', function()
+        local source = serverHive()
+        local target = Fixture.new({ isServer = false })
+        local sender = { getIsServer = function() return true end }
+        local receiver = { getIsServer = function() return false end }
+        withTypedStreams(function()
+            local initial = {}
+            Care.onWriteStream(source, initial, receiver)
+            Hive.onWriteStream(source, initial, receiver)
+            Care.onReadStream(target, initial, sender)
+            Hive.onReadStream(target, initial, sender)
+            assert(initial.readCount == #initial and #initial == 8, 'unexpected initial stream field count')
+            assertState(target, source)
+
+            source.spec_beecare.bees = 7500
+            source.spec_beecare.swarmPressure = true
+            source.spec_beehiveextended.nectar = 0.0625
+            local update = {}
+            Care.onWriteUpdateStream(source, update, receiver, 1)
+            Hive.onWriteUpdateStream(source, update, receiver, 1)
+            Care.onReadUpdateStream(target, update, 0, sender)
+            Hive.onReadUpdateStream(target, update, sender)
+            assert(update.readCount == #update and #update == 8, 'unexpected update stream field count')
+            assertState(target, source)
+        end)
+    end)
+end

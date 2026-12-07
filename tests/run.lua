@@ -210,5 +210,87 @@ test('B14 zero bees neither consume nor generate nectar in winter', function()
     end
 end)
 
+test('B15 XML simulation settings apply safely and reset when the file is absent', function()
+    local originalSchema, originalFile, originalTypes = XMLSchema, XMLFile, XMLValueType
+    local registered, closed = {}, false
+    local values = {
+        ['colonySimulation#nectarPerFlightMl'] = 0.1,
+        ['colonySimulation#flyingBeeFraction'] = 2,
+        ['colonySimulation#nectarLitresPerHoneyLitre'] = 0,
+        ['colonySimulation#legacyConsumptionPerBeePerMonth'] = 0
+    }
+    XMLValueType = { FLOAT = 'float' }
+    XMLSchema = {
+        new = function()
+            return { register = function(_, valueType, key) registered[key] = valueType end }
+        end
+    }
+    XMLFile = {
+        load = function(_, filename)
+            if filename == 'missing.xml' then return nil end
+            return {
+                getValue = function(_, key, default)
+                    assert(registered[key] == 'float', 'unregistered XML key ' .. key)
+                    return values[key] or default
+                end,
+                delete = function() closed = true end
+            }
+        end
+    }
+    local ok, message = xpcall(function()
+        ColonySimulation.loadConfig('colonySimulation.xml')
+        assert(closed, 'configuration XML was not closed')
+        near('custom nectar per flight with invalid fraction discarded', ColonySimulation.collectionRate(1000), 0.132)
+        near('configured zero demand', ColonySimulation.consumptionRate(1000), 0)
+        local _, honey = ColonySimulation.convert(1000, 0.002, 0.2, true)
+        near('fallback for a zero conversion ratio', honey, 0.002 / 3)
+        ColonySimulation.loadConfig('missing.xml')
+        near('default collection after reload without XML', ColonySimulation.collectionRate(1000), 0.066)
+        near('default demand after reload without XML', ColonySimulation.consumptionRate(1000), 0.006291666666666667)
+    end, debug.traceback)
+    ColonySimulation.loadConfig('missing.xml')
+    XMLSchema, XMLFile, XMLValueType = originalSchema, originalFile, originalTypes
+    if not ok then error(message, 0) end
+end)
+
+require('tests.persistence')(test)
+
+test('B16 swarm control preserves the population through the next period', function()
+    local inspected = Fixture.new({ bees = 16000 })
+    local neglected = Fixture.new({ bees = 16000 })
+    for _, hive in ipairs({ inspected, neglected }) do
+        local spec = hive.spec_beecare
+        spec.swarmPressure = true
+        Fixture.setHour(hive, 4, false, true, 20, false)
+        if hive == inspected then
+            BeeCare.doSwarmControl(hive)
+        end
+        Fixture.setHour(hive, 5, false, true, 20, false)
+        BeeCare.onPeriodChanged(hive)
+        assert(not spec.swarmPressure, 'period change retained the resolved pressure')
+    end
+    near('inspected colony population before seasonal weighting', inspected.spec_beecare.bees, 16000)
+    near('neglected colony population before seasonal weighting', neglected.spec_beecare.bees, 8000)
+    assert(not inspected.spec_beecare.swarmed and neglected.spec_beecare.swarmed, 'unexpected swarm outcome')
+end)
+
+test('B17 year transitions mature young colonies and clear last season swarm state', function()
+    local hive = Fixture.new({ state = BeeCare.STATES.YOUNG_HIVE, bees = 9000, nectar = 4 })
+    local care = hive.spec_beecare
+    care.placedDay = 'Y1M5D0'
+    for year = 2, 4 do
+        Fixture.setHour(hive, 1, false, true, 15, false)
+        care.environment.currentYear = year
+        care.swarmed, care.swarmPressure = true, true
+        BeeCare.onYearChanged(hive)
+        assert(care.state == BeeCare.STATES.ECONOMIC_HIVE, 'colony state after year ' .. year)
+        assert(care.lastOxucare == 'Y' .. (year - 1) .. 'M10D0', 'annual treatment marker was not refreshed')
+        assert(care.bees >= BeeCare.DEFAULT_BEE_VALUE and care.bees <= BeeCare.DEFAULT_BEE_VALUE_MAX,
+            'annual population outside the configured range')
+        assert(not care.swarmed and not care.swarmPressure, 'annual transition retained swarm state')
+        near('nectar retained through annual transition', nectar(hive), 4)
+    end
+end)
+
 print(string.format('%d passed, %d failed', passed, failed))
 os.exit(failed == 0 and 0 or 1)
