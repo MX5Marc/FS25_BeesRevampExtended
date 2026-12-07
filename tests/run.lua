@@ -331,5 +331,42 @@ test('B19 monthly and annual nectar flows account for reserves, conversion, and 
     end
 end)
 
+test('W01 winter reserve scenarios conserve food at all tested month lengths', function()
+    local Scenarios = require('tests.winter_scenarios')
+    local outcomes = {
+        ['adequate-reserves'] = { honey = 2, deficit = 0 },
+        ['low-reserves'] = { honey = 0, deficit = 8 },
+        ['heavy-harvest'] = { honey = 0, deficit = 6 },
+        ['heavy-harvest-with-feed'] = { honey = 0, deficit = 0 }
+    }
+    for _, days in ipairs(monthLengths) do
+        for _, scenario in ipairs(Scenarios.cases) do
+            local label = string.format('%s at %d days per month', scenario.name, days)
+            local reserves, flow = Scenarios.run(scenario, days)
+            local expected = outcomes[scenario.name]
+            near(label .. ' harvested honey', flow.harvestedKg, scenario.harvestKg)
+            near(label .. ' closing honey', reserves.honeyKg, expected.honey)
+            near(label .. ' unmet demand', flow.unmetDemandEquivalentKg, expected.deficit)
+            near(label .. ' honey balance', flow.harvestedKg + flow.honeyEatenKg + reserves.honeyKg, scenario.honeyKg)
+            near(label .. ' feed balance', flow.feedUsedEquivalentKg + reserves.feedEquivalentKg, scenario.feedEquivalentKg)
+            near(label .. ' demand balance', flow.honeyEatenKg + flow.feedUsedEquivalentKg + flow.unmetDemandEquivalentKg, 18)
+        end
+    end
+end)
+
+test('W02 a harvest is capped by available honey and surplus feed carries forward', function()
+    local WinterReserves = require('tests.winter_reserves')
+    local opening = { honeyKg = 2, feedEquivalentKg = 0 }
+    local closing, flow = WinterReserves.step(opening, 1, 10, 4)
+    near('actual harvest', flow.harvestedKg, 2)
+    near('honey reserve after harvest', closing.honeyKg, 0)
+    near('feed reserve after meeting current demand', closing.feedEquivalentKg, 3)
+    near('opening state is reusable', opening.honeyKg, 2)
+    local later, laterFlow = WinterReserves.step(closing, 5, 0, 0)
+    near('stored feed used in the next step', laterFlow.feedUsedEquivalentKg, 3)
+    near('feed reserve after depletion', later.feedEquivalentKg, 0)
+    near('unmet demand after depletion', laterFlow.unmetDemandEquivalentKg, 2)
+end)
+
 print(string.format('%d passed, %d failed', passed, failed))
 os.exit(failed == 0 and 0 or 1)

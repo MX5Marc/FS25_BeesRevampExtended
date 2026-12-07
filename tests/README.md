@@ -7,6 +7,7 @@ lua tests/run.lua
 lua tests/report.lua
 lua tests/report.lua 5 42 wet-summer > wet-summer.csv
 lua tests/compare_month_lengths.lua 42 normal > month-length-comparison.csv
+lua tests/winter_report.lua 5 > winter-reserves.csv
 ```
 
 The report takes days per month (1–28), a random seed and a weather profile. Defaults are five days, seed 42 and `normal`. Other profiles are `cold-spring` and `wet-summer`. The CSV contains January through December followed by an annual row. Population and nectar are end-of-period values. Honey output and flight hours are totals for each period.
@@ -52,3 +53,16 @@ The existing save layout stores colony age, population, state and swarm fields i
 For the proposed nutrition model, keep nectar volume, stored honey mass and any supplementary feed distinct unless they have explicit conversion factors. Apply the elapsed fraction of a month to rates once, before limiting transfers by the amount available. Track closing nectar as opening nectar plus forage minus conversion and feeding. Track closing honey as opening honey plus conversion yield minus feeding and harvest. Record unmet nutritional demand in the same units as demand, so it can be carried forward if the chosen starvation model needs it. Test the individual transfers as well as annual totals.
 
 The legacy demand coefficient lacks the units required for a biological mass or energy budget. Harvest rules, feed equivalence, the duration of a food deficit before mortality and the seasonal population response are gameplay design inputs. When those are defined, the most direct regression scenarios are a normal winter, a reserve shortfall, the same colony after excessive harvest, and the same shortfall with supplementary feed.
+
+### Standalone winter reserve scenarios
+
+The winter report exercises those four scenarios with a synthetic 18 kg of demand spread across December to March. It tracks stored honey in kg and supplementary feed separately in kg of honey equivalent. The fixture supplies the feed equivalent directly. Its calculation deducts any requested harvest from available honey, then satisfies demand from available supplementary feed followed by stored honey. Unused feed carries forward and each step records unmet demand. The model is for comparison outside FS25 and has no mortality rule or conversion from the legacy nectar-litre demand.
+
+| Scenario | Opening honey | Harvest | Supplementary feed, honey equivalent | Unmet demand, honey equivalent |
+| --- | ---: | ---: | ---: | ---: |
+| Adequate reserves | 20 kg | 0 kg | 0 kg | 0 kg |
+| Low reserves | 10 kg | 0 kg | 0 kg | 8 kg |
+| Heavy harvest | 20 kg | 8 kg | 0 kg | 6 kg |
+| Heavy harvest with feed available from February | 20 kg | 8 kg | 6 kg | 0 kg |
+
+W01 checks the reserve and demand balances across 1-, 3-, 5- and 28-day months. W02 checks that a harvest is limited to the available honey, and that supplementary feed can carry forward to later steps.
