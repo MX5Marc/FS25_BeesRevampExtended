@@ -48,6 +48,9 @@ local function withTypedStreams(run)
         original[writeName] = rawget(_G, writeName) or false
         original[readName] = rawget(_G, readName) or false
         _G[writeName] = function(stream, value)
+            if valueType == 'Float32' then
+                value = string.unpack('<f', string.pack('<f', value))
+            end
             stream[#stream + 1] = { type = valueType, value = value }
         end
         _G[readName] = function(stream)
@@ -153,5 +156,53 @@ return function(test)
         assert(honeyAfterSave > 0, 'scenario must exercise honey output after reload')
         assert(honeyAfterSave == resumedHoney, 'honey output differed after reload')
         assertState(resumed, uninterrupted)
+    end)
+
+    test('P05 a late join and an existing client converge on the same rounded nectar balance', function()
+        local source = serverHive()
+        local existing = Fixture.new({ isServer = false })
+        local lateJoin = Fixture.new({ isServer = false })
+        local sender = { getIsServer = function() return true end }
+        local receiver = { getIsServer = function() return false end }
+
+        local function initialSnapshot(target)
+            local stream = {}
+            Care.onWriteStream(source, stream, receiver)
+            Hive.onWriteStream(source, stream, receiver)
+            Care.onReadStream(target, stream, sender)
+            Hive.onReadStream(target, stream, sender)
+        end
+
+        local function updateSnapshot(target)
+            local stream = {}
+            Care.onWriteUpdateStream(source, stream, receiver, 1)
+            Hive.onWriteUpdateStream(source, stream, receiver, 1)
+            Care.onReadUpdateStream(target, stream, 0, sender)
+            Hive.onReadUpdateStream(target, stream, sender)
+        end
+
+        withTypedStreams(function()
+            initialSnapshot(existing)
+            assertState(existing, source)
+            source.spec_beehiveextended.nectar = 0.1
+            source.spec_beecare.swarmPressure = true
+            updateSnapshot(existing)
+            initialSnapshot(lateJoin)
+            assertState(lateJoin, existing)
+            local rounded = existing.spec_beehiveextended.nectar
+            assert(rounded == 0.10000000149011612, 'expected the Float32 representation of 0.1 L')
+            assert(source.spec_beehiveextended.nectar == 0.1, 'sending the state changed the server reserve')
+            assert(lateJoin.spec_beehiveextended.infoTableNectar.text == '0.10', 'late-join nectar display differs')
+
+            source.spec_beehiveextended.nectar = 0
+            source.spec_beecare.bees = 0
+            source.spec_beecare.state = Care.STATES.DEAD
+            source.spec_beecare.swarmPressure = false
+            for _, target in ipairs({ existing, lateJoin }) do
+                updateSnapshot(target)
+                assertState(target, source)
+                assert(target.spec_beehiveextended.infoTableNectar.text == '0.00', 'depleted nectar display was not refreshed')
+            end
+        end)
     end)
 end
