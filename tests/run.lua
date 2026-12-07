@@ -415,5 +415,7 @@ test('W04 split feed deliveries cover each shortfall without carrying unused fee
     end
 end)
 
+require('tests.nutrition_cases')(test, near, monthLengths)
+
 print(string.format('%d passed, %d failed', passed, failed))
 os.exit(failed == 0 and 0 or 1)

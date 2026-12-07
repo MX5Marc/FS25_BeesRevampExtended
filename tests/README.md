@@ -72,3 +72,11 @@ The winter report exercises those four scenarios plus late feeding, split feedin
 The optional monthly CSV shows demand, opening and closing reserves, harvest, and feed and honey use for each month. In the late-feeding case February has a 1 kg deficit before the March delivery. March demand is fully met and 1 kg of the supplement remains unused at the end of winter. Splitting the same amount into 1 kg in February and 5 kg in March covers both shortfalls.
 
 W01 checks the reserve and demand balances across 1-, 3-, 5- and 28-day months. W02 checks that a harvest is limited to the available honey, and that supplementary feed can carry forward to later steps. W03 checks when the late-feeding deficit occurs and reconciles the monthly demand and carried reserves. W04 checks that both scheduled deliveries meet demand in their respective months.
+
+### Nectar-first feeding and stored honey
+
+`tests/colony_nutrition.lua` is a standalone feeding step for colonies with both nectar and honey in store. It debits nectar first, draws only the remaining demand from stored honey in the same step, and records a shortfall if both reserves are insufficient. It returns new balances and separate debits so the caller can reconcile each store and the entire food demand.
+
+The caller supplies the demand for the elapsed step in kg of honey equivalent and the nectar food value in kg of honey equivalent per litre. The test fixture uses a synthetic value of 0.25 kg equivalent per litre. This parameter represents the food value of nectar in the scenario. The existing 3:1 nectar-to-honey production ratio describes processing volume and is independent of this parameter.
+
+N01–N04 check a surplus of nectar, a mid-step switch to honey, exhaustion of both stores, and conservation across all four month lengths. For example, the synthetic month-length fixture starts with 4 L of nectar and 2 kg of stored honey against demand of 4 kg equivalent. Nectar supplies 1 kg equivalent, honey supplies 2 kg, and 1 kg equivalent remains unmet at month end. The prototype is independent of the winter supplementary-feed model and the live mod.
