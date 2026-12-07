@@ -6,9 +6,14 @@ Run from the repository root with Lua 5.4 on your path. On systems that name the
 lua tests/run.lua
 lua tests/report.lua
 lua tests/report.lua 5 42 wet-summer > wet-summer.csv
+lua tests/compare_month_lengths.lua 42 normal > month-length-comparison.csv
 ```
 
 The report takes days per month (1–28), a random seed and a weather profile. Defaults are five days, seed 42 and `normal`. Other profiles are `cold-spring` and `wet-summer`. The CSV contains January through December followed by an annual row. Population and nectar are end-of-period values. Honey output and flight hours are totals for each period.
+
+The comparison report runs 1-, 3-, 5- and 28-day months with the same temperature and one seeded rain decision per calendar month. It includes a row for each month and an annual row for each run. The last column divides flight hours by days per month, so equal weather exposure shows up as equal values. Nectar and honey are still stepped hourly, so differences from callback order or depleted reserves remain visible. The standard report continues to sample rain daily for a more varied weather sequence.
+
+The `normal` comparison at seed 42 produces annual honey output of 33.033, 32.984, 32.975 and 32.963 L for 1-, 3-, 5- and 28-day months respectively. All four have 72 normalized flight hours. The spread is about 0.070 L (0.21%) in this fixture despite identical weather exposure. It measures the current standalone callback sequence, which assumes one honey conversion per hour.
 
 The baseline calls the mod's existing weather, population, nectar and honey functions with a small FS25 adapter. It models daylight from 06:00 to 18:00, uses one seeded rain draw per day, maps March to game period 1 and calls honey conversion once per simulated hour. These are harness inputs for comparing runs. The annual report holds the colony in the established state and uses the existing seasonal population factors. Honey output is the amount returned for spawning in the current mod.
 
@@ -30,7 +35,7 @@ The consumption constant is named for honey, but the debit is applied to nectar 
 
 `config/colonySimulation.xml` sets the six values used for nectar collection, worker allocation, consumption and conversion. FS25 loads it when a mission starts. The standalone callbacks call the same calculation module and use its built-in defaults. The shipped XML matches those defaults. Missing or invalid attributes fall back individually. Worker fractions must be between zero and one, and the conversion ratio must be greater than zero. In multiplayer the mission host's configuration governs the authoritative nectar updates.
 
-P01–P03 exercise the actual save, load and stream callbacks with stand-ins for FS25 XML and typed streams. They cover nectar and colony state, missing save fields, young-hive maturation on load, initial client state and later updates. These tests check field values and stream ordering. A live game is still needed to verify event order, Float32 rounding, dirty-mask scheduling and save migration on actual placeables.
+P01–P04 exercise the actual save, load and stream callbacks with stand-ins for FS25 XML and typed streams. They cover nectar and colony state, missing save fields, young-hive maturation on load, initial client state and later updates. P04 compares an uninterrupted five-day month to a run reloaded partway through under the same hourly weather. These tests check field values, stream ordering and continuation. A live game is still needed to verify event order, Float32 rounding, dirty-mask scheduling and save migration on actual placeables.
 
 B16 and B17 cover inspected versus neglected swarm pressure and repeat the year-change callback over several seasons. The tests supply the event sequence directly. The current swarm roll uses stock periods 2–5, which map to April–July in the harness, and applies unresolved pressure at the next period change. The inherited TODO and mod description give different dates for inspections.
 

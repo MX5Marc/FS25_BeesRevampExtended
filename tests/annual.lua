@@ -12,6 +12,24 @@ Annual.profiles = {
     end
 }
 
+local function nextSeed(seed)
+    return (seed * 16807.0) % 2147483647
+end
+
+-- Hold each month's weather constant so every month length sees the same
+-- fraction of flying hours, including a one-day month.
+function Annual.fixedMonthlyWeather(seed, profile)
+    local monthlyWeather = {}
+    for month, temperature in ipairs(temperatures) do
+        local adjustedTemperature, chance = profile(month, temperature)
+        seed = nextSeed(seed)
+        monthlyWeather[month] = { adjustedTemperature, seed / 2147483647 < chance and 1 or 0 }
+    end
+    return function(month)
+        return monthlyWeather[month][1], monthlyWeather[month][2]
+    end
+end
+
 function Annual.run(days, seed, profile)
     local hive = Fixture.new({ days = days })
     local rows = {}
@@ -25,7 +43,7 @@ function Annual.run(days, seed, profile)
         local dailyTemperature, rainChance = profile(month, temperature)
         for day = 1, days do
             -- Sample one weather value per day, independently of Lua's global RNG.
-            seed = (seed * 16807.0) % 2147483647
+            seed = nextSeed(seed)
             local raining = seed / 2147483647 < rainChance
             for hour = 0, 23 do
                 Fixture.setHour(hive, period, winter, hour >= 6 and hour < 18, dailyTemperature, raining)

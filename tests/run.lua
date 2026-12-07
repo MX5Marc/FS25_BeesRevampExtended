@@ -292,5 +292,20 @@ test('B17 year transitions mature young colonies and clear last season swarm sta
     end
 end)
 
+test('B18 controlled weather gives equal normalized flight hours across month lengths', function()
+    for name, profile in pairs(Annual.profiles) do
+        local weather = Annual.fixedMonthlyWeather(42, profile)
+        local reference = Annual.run(1, 42, weather)
+        for _, days in ipairs({ 3, 5, 28 }) do
+            local months = Annual.run(days, 42, weather)
+            for month, row in ipairs(months) do
+                local label = string.format('%s profile, %d-day month, calendar month %d', name, days, month)
+                near(label .. ' normalized flight hours', row.flightHours / days, reference[month].flightHours)
+                near(label .. ' seasonal population', row.population, reference[month].population)
+            end
+        end
+    end
+end)
+
 print(string.format('%d passed, %d failed', passed, failed))
 os.exit(failed == 0 and 0 or 1)

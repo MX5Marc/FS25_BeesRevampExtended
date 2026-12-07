@@ -123,4 +123,35 @@ return function(test)
             assertState(target, source)
         end)
     end)
+
+    test('P04 saving and reloading mid-period reproduces the rest of the simulation', function()
+        local uninterrupted = serverHive()
+        local resumed = Fixture.new({})
+        local honeyAfterSave = 0
+        local resumedHoney = 0
+        local function tick(hive, hour)
+            local hourOfDay = hour % 24
+            local daylight = hourOfDay >= 6 and hourOfDay < 18
+            Fixture.setHour(hive, 5, false, daylight, 20, hour >= 48 and hour < 72)
+            Hive.onHourChanged(hive)
+            return Hive.getHoneyAmountToSpawn(hive)
+        end
+
+        for hour = 0, 58 do
+            tick(uninterrupted, hour)
+        end
+        local xml = xmlFixture()
+        Care.saveToXMLFile(uninterrupted, xml, 'care')
+        Hive.saveToXMLFile(uninterrupted, xml, 'nectar')
+        Fixture.setHour(resumed, 5, false, true, 20, true)
+        Care.loadFromXMLFile(resumed, xml, 'care')
+        Hive.loadFromXMLFile(resumed, xml, 'nectar')
+        for hour = 59, 119 do
+            honeyAfterSave = honeyAfterSave + tick(uninterrupted, hour)
+            resumedHoney = resumedHoney + tick(resumed, hour)
+        end
+        assert(honeyAfterSave > 0, 'scenario must exercise honey output after reload')
+        assert(honeyAfterSave == resumedHoney, 'honey output differed after reload')
+        assertState(resumed, uninterrupted)
+    end)
 end

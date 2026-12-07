@@ -16,3 +16,5 @@ jobs:
         run: lua5.4 tests/run.lua
       - name: Generate a five-day-month CSV report
         run: lua5.4 tests/report.lua > simulation.csv
+      - name: Compare month lengths under the same weather
+        run: lua5.4 tests/compare_month_lengths.lua > month-length-comparison.csv
