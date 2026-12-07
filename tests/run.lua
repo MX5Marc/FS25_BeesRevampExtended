@@ -556,5 +556,42 @@ end)
 require('tests.pollination_cases')(test, near)
 require('tests.honey_output_cases')(test, near)
 
+test('R01 annual reserve projection reconciles forage, food, ripening and harvest', function()
+    local Reserves = require('tests.annual_reserves')
+    local expected
+    local weather = Annual.fixedMonthlyWeather(42, Annual.profiles.normal)
+    for _, days in ipairs(monthLengths) do
+        local baseline = Annual.run(days, 42, weather)
+        local unmet = {}
+        for _, management in ipairs(Reserves.management) do
+            local timeline = Reserves.run(baseline, Reserves.fixture, management)
+            near('full March to February projection', #timeline, 12)
+            near('projection starts in March', timeline[1].month, 3)
+            near('projection ends in February', timeline[12].month, 2)
+            local shortfall = 0
+            for _, row in ipairs(timeline) do
+                local label = string.format('%s, %d-day months, month %d: ', management.name, days, row.month)
+                near(label .. 'nectar balance', row.opening.nectarLitres + row.forageLitres,
+                    row.closing.nectarLitres + row.food.nectarUsedLitres + row.conversion.nectarConvertedLitres)
+                near(label .. 'honey balance', row.opening.honeyKg + row.conversion.honeyProducedKg,
+                    row.closing.honeyKg + row.harvestedKg + row.food.honeyEatenKg)
+                near(label .. 'supplemental feed balance', row.opening.feedEquivalentKg + row.feedAddedEquivalentKg,
+                    row.closing.feedEquivalentKg + row.food.feedUsedEquivalentKg)
+                near(label .. 'demand balance', row.demandEquivalentKg, row.food.nectarUsedEquivalentKg +
+                    row.food.honeyEatenKg + row.food.feedUsedEquivalentKg + row.food.unmetDemandEquivalentKg)
+                if row.month == 12 or row.month <= 2 then
+                    near(label .. 'no winter ripening', row.conversion.honeyProducedKg, 0)
+                end
+                shortfall = shortfall + row.food.unmetDemandEquivalentKg
+            end
+            unmet[management.name] = shortfall
+            if expected then near('matched-weather month-length comparison', shortfall, expected[management.name]) end
+        end
+        expected = expected or unmet
+        assert(unmet['heavy-harvest'] > unmet['no-harvest'], 'heavy harvest should worsen the fixture shortfall')
+        assert(unmet['heavy-harvest-with-feed'] < unmet['heavy-harvest'], 'feeding should relieve the fixture shortfall')
+    end
+end)
+
 print(string.format('%d passed, %d failed', passed, failed))
 os.exit(failed == 0 and 0 or 1)

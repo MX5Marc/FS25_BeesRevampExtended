@@ -12,9 +12,10 @@ lua tests/winter_report.lua 5 monthly > winter-reserves-monthly.csv
 lua tests/winter_topups.lua 5 > winter-feed-topups.csv
 lua tests/lifecycle_report.lua 5 42 > colony-lifecycle.csv
 lua tests/pollination_report.lua 2 > pollination-density.csv
+lua tests/annual_reserves_report.lua 5 42 normal > annual-reserve-projection.csv
 ```
 
-GitHub Actions generates the seven CSV reports using their defaults, with five-day months for the winter and lifecycle reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
+GitHub Actions generates the eight CSV reports using their defaults, with five-day months for the winter, lifecycle and annual reserve reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
 
 The report takes days per month (1–28), a random seed and a weather profile. Defaults are five days, seed 42 and `normal`. Other profiles are `cold-spring` and `wet-summer`. The CSV contains January through December followed by an annual row. Population and nectar are end-of-period values. Honey output and flight hours are totals for each period.
 
@@ -127,3 +128,9 @@ The pollination CSV compares zero to 24 eligible hive units against a two-hectar
 O01–O04 exercise the current `updateBeehivesOutput` callback with real hive conversion logic and stand-ins for each farm's pallet spawner. A farm-only update credits only that farm's hives. A full server update routes each hive to its owner. If the farm has no spawner, the callback skips conversion and retains the nectar for a later update. The client path skips the entire update. Winter, young and dead hives contribute zero and retain their nectar.
 
 The harness verifies how much honey is handed to the pallet spawner, including that a hive with an empty reserve cannot credit the farm twice. FS25 still controls pallet creation, capacity, and the timing of output callbacks. The standalone winter reserve model does not alter this routing.
+
+### Annual reserve projection
+
+The annual report replays March through February using the production harness's measured monthly forage and requested legacy nectar demand. The projection uses synthetic factors for the conversion from legacy demand to food-equivalent mass, nectar food value, and ripening yield. Each month credits forage, applies feeding, ripens available nectar up to a synthetic capacity outside December–February, and applies the requested harvest. It starts with 2 kg of honey. The legacy honey output is independent of the projection and adds nothing to the projected reserves.
+
+The default report compares no harvest, a request to harvest 32.5 kg in November, and the same harvest with 1 kg of honey-equivalent feed in December. In the normal-weather fixture, the harvest alone leaves about 0.695 kg of unmet winter demand, while the feed covers it. R01 checks all resource balances under the same weather across 1-, 3-, 5- and 28-day months. This is a comparison at monthly resolution with synthetic values. Hourly event order and gameplay calibration require separate validation.
