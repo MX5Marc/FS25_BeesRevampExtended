@@ -553,5 +553,7 @@ test('L01 multi-year cohorts mature, swarm if neglected, and reset on the same d
     end
 end)
 
+require('tests.pollination_cases')(test, near)
+
 print(string.format('%d passed, %d failed', passed, failed))
 os.exit(failed == 0 and 0 or 1)
