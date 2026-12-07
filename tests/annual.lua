@@ -32,14 +32,34 @@ end
 
 function Annual.run(days, seed, profile)
     local hive = Fixture.new({ days = days })
+    local nectar = hive.spec_beehiveextended
     local rows = {}
     local annualHoney = 0
     local annualFlightHours = 0
+    local annualFlow = { collected = 0, consumed = 0, converted = 0, unmetDemand = 0 }
+    local flow, converting
+    local updateNectar = nectar.updateNectar
+    -- Observe the actual balance changes without replicating the production rates.
+    nectar.updateNectar = function(spec, rate)
+        local before = spec.nectar
+        updateNectar(spec, rate)
+        local change = spec.nectar - before
+        if converting then
+            flow.converted = flow.converted - change
+        elseif rate > 0 then
+            flow.collected = flow.collected + change
+        else
+            flow.consumed = flow.consumed - change
+            local unmet = -rate * spec.environment.timeAdjustment + change
+            flow.unmetDemand = flow.unmetDemand + math.max(0, unmet)
+        end
+    end
     for month, temperature in ipairs(temperatures) do
         local period = (month - 3) % 12 + 1
         local winter = month == 12 or month <= 2
         local honey = 0
         local flightHours = 0
+        flow = { opening = nectar.nectar, collected = 0, consumed = 0, converted = 0, unmetDemand = 0 }
         local dailyTemperature, rainChance = profile(month, temperature)
         for day = 1, days do
             -- Sample one weather value per day, independently of Lua's global RNG.
@@ -52,22 +72,29 @@ function Annual.run(days, seed, profile)
                 end
                 PlaceableBeehiveExtended.onHourChanged(hive)
                 -- One conversion call per simulated hour is a harness scheduling assumption.
+                converting = true
                 honey = honey + PlaceableBeehiveExtended.getHoneyAmountToSpawn(hive)
+                converting = false
             end
         end
         annualHoney = annualHoney + honey
         annualFlightHours = annualFlightHours + flightHours
+        for key, total in pairs(annualFlow) do
+            annualFlow[key] = total + flow[key]
+        end
         rows[month] = {
             population = BeeCare.getBeePopulation(hive),
-            nectar = hive.spec_beehiveextended.nectar,
+            nectar = nectar.nectar,
             honey = honey,
-            flightHours = flightHours
+            flightHours = flightHours,
+            flow = flow
         }
     end
     local lastMonth = rows[12]
+    annualFlow.opening = rows[1].flow.opening
     return rows, {
         population = lastMonth.population, nectar = lastMonth.nectar,
-        honey = annualHoney, flightHours = annualFlightHours
+        honey = annualHoney, flightHours = annualFlightHours, flow = annualFlow
     }
 end
 

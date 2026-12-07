@@ -307,5 +307,29 @@ test('B18 controlled weather gives equal normalized flight hours across month le
     end
 end)
 
+test('B19 monthly and annual nectar flows account for reserves, conversion, and shortfalls', function()
+    local weather = Annual.fixedMonthlyWeather(42, Annual.profiles.normal)
+    for _, days in ipairs(monthLengths) do
+        local months, year = Annual.run(days, 42, weather)
+        local function checkBalance(row, period)
+            local label = string.format('%d-day month, %s', days, period)
+            local flow = row.flow
+            near(label .. ' closing nectar', row.nectar, flow.opening + flow.collected - flow.consumed - flow.converted)
+            near(label .. ' nectar used for honey', flow.converted, 3 * row.honey)
+        end
+        for month, row in ipairs(months) do
+            checkBalance(row, 'calendar month ' .. month)
+        end
+        checkBalance(year, 'annual totals')
+        near('empty January opening reserve', months[1].flow.opening, 0)
+        near('January foraging', months[1].flow.collected, 0)
+        near('January consumption with empty reserves', months[1].flow.consumed, 0)
+        near('January unmet demand for 6,999 bees', months[1].flow.unmetDemand, 1.056849)
+        assert(year.flow.collected > 0 and year.flow.consumed > 0 and year.flow.converted > 0,
+            'annual scenario must exercise collection, feeding and conversion')
+        near('annual demand split', year.flow.consumed + year.flow.unmetDemand, 35.407688)
+    end
+end)
+
 print(string.format('%d passed, %d failed', passed, failed))
 os.exit(failed == 0 and 0 or 1)
