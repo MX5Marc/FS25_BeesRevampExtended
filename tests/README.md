@@ -88,3 +88,9 @@ N01–N04 check a surplus of nectar, a mid-step switch to honey, exhaustion of b
 The standalone ripening step caps conversion at the smaller of the caller's conversion capacity and available nectar. It debits litres of nectar and credits kilograms of stored honey at a separately supplied yield. The feeding model still uses its own nectar food value. The fixture's 0.5 kg of honey per litre of nectar is synthetic and is independent of both the 0.25 kg-equivalent food value and the live mod's legacy volume ratio.
 
 N05 covers capacity-limited, reserve-limited and empty conversion. N06 follows a season from collected nectar through two ripening steps and an autumn feed debit. It starts winter with 9 kg of honey and no nectar. A 1 kg harvest leaves exactly enough for the synthetic 8 kg winter demand, while a 3 kg harvest leaves a 2 kg shortfall. The test checks that all nectar and honey debits and credits reconcile in both cases.
+
+### Food shortfall timing
+
+The winter reports include time spent short of food in simulated months. The seasonal report also records the first shortfall month and the longest continuous shortfall. The first shortfall fraction measures elapsed time within the named month, from 0 at its start to 1 at its end. Empty onset fields indicate that demand was met throughout the period.
+
+The harness assumes uniform demand within each step and makes scheduled feed available at the start of the step. A partially met step therefore spends only its trailing fraction in shortfall. W06 checks that changing the month length preserves this timing. The late-feeding fixture first runs short five-sixths of the way through February and recovers in March. The low-store fixture starts running short halfway through February and remains short for 1.5 simulated months. These are diagnostics for comparing possible starvation rules. They have no effect on colony state.

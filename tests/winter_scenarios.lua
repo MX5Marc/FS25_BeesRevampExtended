@@ -37,6 +37,9 @@ function Scenarios.run(scenario, daysPerMonth)
     local totals = emptyFlows()
     totals.demandKg = 0
     totals.feedAddedEquivalentKg = 0
+    totals.shortfallMonths = 0
+    totals.longestShortfallMonths = 0
+    local currentShortfallMonths = 0
     local timeline = {}
     local feedByMonth = scenario.feedByMonth or {}
     local demandByMonth = scenario.demandByMonth or {}
@@ -46,17 +49,37 @@ function Scenarios.run(scenario, daysPerMonth)
             demandKg = demandByMonth[month.name] or month.demandKg,
             opening = reserves,
             feedAddedEquivalentKg = feedByMonth[month.name] or 0,
-            flow = emptyFlows()
+            flow = emptyFlows(),
+            shortfallMonths = 0
         }
+        local dailyDemand = row.demandKg / daysPerMonth
         for day = 1, daysPerMonth do
             local harvestKg = index == 1 and day == 1 and scenario.harvestKg or 0
             local feedEquivalentKg = day == 1 and row.feedAddedEquivalentKg or 0
             local nextReserves, flow = WinterReserves.step(
-                reserves, row.demandKg / daysPerMonth, harvestKg, feedEquivalentKg, scenario.nectarValue
+                reserves, dailyDemand, harvestKg, feedEquivalentKg, scenario.nectarValue
             )
             reserves = nextReserves
             for field, amount in pairs(flow) do
                 row.flow[field] = row.flow[field] + amount
+            end
+
+            -- With all food available at the start and demand spread uniformly,
+            -- the shortfall occupies the trailing fraction of the step.
+            local fraction = dailyDemand > 0 and flow.unmetDemandEquivalentKg / dailyDemand or 0
+            if fraction < 1 - 1e-10 then
+                currentShortfallMonths = 0
+            end
+            if fraction > 1e-10 then
+                local duration = fraction / daysPerMonth
+                row.shortfallMonths = row.shortfallMonths + duration
+                currentShortfallMonths = currentShortfallMonths + duration
+                totals.longestShortfallMonths = math.max(totals.longestShortfallMonths, currentShortfallMonths)
+                row.firstShortfallMonthFraction = row.firstShortfallMonthFraction or (day - fraction) / daysPerMonth
+                if totals.firstShortfallMonth == nil then
+                    totals.firstShortfallMonth = month.name
+                    totals.firstShortfallMonthFraction = row.firstShortfallMonthFraction
+                end
             end
         end
         for field, amount in pairs(row.flow) do
@@ -64,6 +87,7 @@ function Scenarios.run(scenario, daysPerMonth)
         end
         totals.demandKg = totals.demandKg + row.demandKg
         totals.feedAddedEquivalentKg = totals.feedAddedEquivalentKg + row.feedAddedEquivalentKg
+        totals.shortfallMonths = totals.shortfallMonths + row.shortfallMonths
         row.closing = reserves
         timeline[index] = row
     end

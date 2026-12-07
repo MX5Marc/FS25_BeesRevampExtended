@@ -435,6 +435,28 @@ test('W05 nectar, feed, and stored honey cover demand in sequence', function()
     near('honey unused while nectar is sufficient', nectarOnly.honeyEatenKg, 0)
 end)
 
+test('W06 shortfall onset and duration hold across month lengths and reset when food returns', function()
+    local Scenarios = require('tests.winter_scenarios')
+    local lateFeed = { honeyKg = 20, harvestKg = 8, feedByMonth = { Mar = 6 } }
+    local lowStores = { honeyKg = 10, harvestKg = 0 }
+    local interrupted = { honeyKg = 0, harvestKg = 0, feedByMonth = { Feb = 6 } }
+    for _, days in ipairs(monthLengths) do
+        local _, late, timeline = Scenarios.run(lateFeed, days)
+        local _, low = Scenarios.run(lowStores, days)
+        local _, interruptedFlow = Scenarios.run(interrupted, days)
+        local label = days .. '-day month: '
+        assert(late.firstShortfallMonth == 'Feb' and low.firstShortfallMonth == 'Feb',
+            label .. 'incorrect first shortfall month')
+        near(label .. 'late-feed onset within February', late.firstShortfallMonthFraction, 5 / 6)
+        near(label .. 'late-feed shortfall duration', late.shortfallMonths, 1 / 6)
+        near(label .. 'March duration after feed arrives', timeline[4].shortfallMonths, 0)
+        near(label .. 'low-store onset within February', low.firstShortfallMonthFraction, 0.5)
+        near(label .. 'shortfall carried across the month boundary', low.longestShortfallMonths, 1.5)
+        near(label .. 'total time in shortfall across the interrupted winter', interruptedFlow.shortfallMonths, 3)
+        near(label .. 'longest uninterrupted shortfall', interruptedFlow.longestShortfallMonths, 2)
+    end
+end)
+
 require('tests.nutrition_cases')(test, near, monthLengths)
 
 print(string.format('%d passed, %d failed', passed, failed))
