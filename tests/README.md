@@ -16,7 +16,7 @@ lua tests/annual_reserves_report.lua 5 42 normal > annual-reserve-projection.csv
 lua tests/harvest_capacity_report.lua 5 42 > november-harvest-capacity.csv
 ```
 
-GitHub Actions generates the nine CSV reports using their defaults, with five-day months for the winter, lifecycle and annual reserve reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
+GitHub Actions generates the nine CSV reports using their defaults, with five-day months for the winter, lifecycle and annual reserve reports. It parses each report and checks its header, column count and expected number of data rows before uploading it. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
 
 The report takes days per month (1–28), a random seed and a weather profile. Defaults are five days, seed 42 and `normal`. Other profiles are `cold-spring`, `wet-summer` and `dry-summer`. The CSV contains January through December followed by an annual row. Population and nectar are end-of-period values. Honey output and flight hours are totals for each period.
 
@@ -139,3 +139,30 @@ The default report compares no harvest, a request to harvest 32.5 kg in November
 The November harvest-capacity CSV compares all four weather profiles using the no-harvest, no-feed projection. No honey ripens in December–February in this fixture. Its closing February honey balance is therefore the amount that could have been taken in November without increasing the projected shortfall. The CSV also shows any pre-existing winter shortage, which can occur even with zero harvest. R02 verifies the boundary by rerunning at the projected capacity and with another 0.1 kg removed. This is a zero-buffer result for the synthetic scenario.
 
 B20 exercises the exceptionally productive summer case using the same temperatures and seed as the normal fixture, with rain suppressed only in June–August. On five-day months at seed 42, July increases from 36 to 60 flight hours and ends with higher honey output. W09 interleaves fed and unfed winter colonies and checks each against an isolated replay, including the timing of feed deliveries and the ending shortfall.
+
+## Original standalone scenario catalogue
+
+All 18 scenarios from the standalone handoff have automated coverage. The IDs on the right are printed by `lua tests/run.lua`.
+
+| Handoff scenario | Coverage |
+| --- | --- |
+| T001 Healthy colony over 12 months | B08, R01 |
+| T002 Newly established colony | B02, L01 |
+| T003 Winter with insufficient reserves | B10, W01, W06 |
+| T004 Winter with sufficient reserves | W01, R01 |
+| T005 Excessive honey harvesting | W01, N06, R02 |
+| T006 Supplementary feeding | W01–W05, W08 |
+| T007 Prolonged cold spring | B08 |
+| T008 Prolonged wet summer | B08 |
+| T009 Exceptionally productive summer | B20 |
+| T010 Nectar depletion and honey consumption | N01–N04, W05 |
+| T011 Neglected swarm control | B16, L01 |
+| T012 Successful swarm control | B16, L01 |
+| T013 Consistency across 1-, 3-, 5- and 28-day months | B06, B11–B13, B18, R01, W01, N04 |
+| T014 Save and restore simulation state | P01–P05, W07 |
+| T015 Multi-year colony lifecycle | B17, L01 |
+| T016 Dead colony cannot produce honey | B05, O04 |
+| T017 Conservation of food and honey | B19, W01, N04–N06, R01 |
+| T018 Multiple independent colonies | B09, W09, O01 |
+
+The standalone work now covers the calculation audit, configuration checks for the shipped simulation coefficients, research references, the proposed nutrition and reserve model, and save and multiplayer callback tests. For changes to gameplay, the outstanding work is to choose balance values and rules for reserve migration, harvest, feeding, starvation and population response, then validate their engine integration. The prototypes and synthetic values in the harness do not supply those decisions.

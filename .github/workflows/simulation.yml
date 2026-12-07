@@ -33,14 +33,8 @@ jobs:
         run: |
           lua5.4 tests/annual_reserves_report.lua > annual-reserve-projection.csv
           lua5.4 tests/harvest_capacity_report.lua > november-harvest-capacity.csv
-      - name: Check that each CSV contains data
-        run: |
-          for report in simulation.csv month-length-comparison.csv winter-reserves.csv winter-reserves-monthly.csv winter-feed-topups.csv colony-lifecycle.csv pollination-density.csv annual-reserve-projection.csv november-harvest-capacity.csv; do
-            if [[ ! -s "$report" ]] || [[ "$(wc -l < "$report")" -lt 2 ]]; then
-              echo "::error file=$report::Expected a CSV header and at least one data row"
-              exit 1
-            fi
-          done
+      - name: Validate simulation CSV structure and row counts
+        run: python3 tests/check_csv_reports.py
       - name: Upload simulation CSV reports
         uses: actions/upload-artifact@v4
         with:
