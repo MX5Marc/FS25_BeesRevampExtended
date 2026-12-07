@@ -14,6 +14,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Run simulation baseline tests
         run: lua5.4 tests/run.lua
+      - name: Check packaged simulation settings against Lua defaults
+        run: python3 tests/check_simulation_config.py lua5.4
       - name: Generate a five-day-month CSV report
         run: lua5.4 tests/report.lua > simulation.csv
       - name: Compare month lengths under the same weather
