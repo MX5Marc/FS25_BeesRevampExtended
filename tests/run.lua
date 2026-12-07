@@ -522,5 +522,36 @@ end)
 
 require('tests.nutrition_cases')(test, near, monthLengths)
 
+test('L01 multi-year cohorts mature, swarm if neglected, and reset on the same draw', function()
+    local Lifecycle = require('tests.lifecycle')
+    for _, days in ipairs({ 1, 5 }) do
+        local inspected = Lifecycle.run(days, 42, true)
+        local neglected = Lifecycle.run(days, 42, false)
+        local repeated = Lifecycle.run(days, 42, false)
+        near('three years of period-end observations', #neglected, 36)
+        for index = 1, 6 do
+            assert(neglected[index].state == BeeCare.STATES.YOUNG_HIVE, 'young colony matured before six periods')
+            near('young colony honey output', neglected[index].honey, 0)
+        end
+        assert(neglected[7].state == BeeCare.STATES.ECONOMIC_HIVE, 'six-period maturation did not run')
+        local inspectedCount, neglectedSwarmed = 0, false
+        for index = 13, 24 do
+            local row = neglected[index]
+            inspectedCount = inspectedCount + inspected[index].inspections
+            assert(not inspected[index].swarmed, 'the inspected colony swarmed')
+            if row.swarmed then
+                neglectedSwarmed = true
+                near('neglected colony lost half the annual population', row.bees, neglected[13].bees / 2)
+            end
+            near('seeded nectar replay', row.nectar, repeated[index].nectar)
+            near('seeded honey replay', row.honey, repeated[index].honey)
+            assert(row.swarmed == repeated[index].swarmed, 'seeded swarm replay differed')
+        end
+        assert(inspectedCount > 0 and neglectedSwarmed, 'scenario failed to exercise swarm management')
+        assert(not neglected[25].swarmed and not neglected[25].swarmPressure, 'new year did not clear swarm state')
+        near('third-year population matches after the annual reset', neglected[25].bees, inspected[25].bees)
+    end
+end)
+
 print(string.format('%d passed, %d failed', passed, failed))
 os.exit(failed == 0 and 0 or 1)

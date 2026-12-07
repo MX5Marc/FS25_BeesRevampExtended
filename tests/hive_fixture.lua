@@ -62,6 +62,10 @@ function Fixture.new(options)
         raiseDirtyFlags = function() end,
         raiseActive = function() end
     }
+    hive.decideToSwarm = BeeCare.decideToSwarm
+    hive.spec_beecare.decideToSwarm = function()
+        BeeCare.decideToSwarm(hive)
+    end
     local nectar = hive.spec_beehiveextended
     nectar.getBeehiveHiveCount = function()
         return PlaceableBeehiveExtended.getBeehiveHiveCount(hive)

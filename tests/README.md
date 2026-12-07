@@ -10,9 +10,10 @@ lua tests/compare_month_lengths.lua 42 normal > month-length-comparison.csv
 lua tests/winter_report.lua 5 > winter-reserves.csv
 lua tests/winter_report.lua 5 monthly > winter-reserves-monthly.csv
 lua tests/winter_topups.lua 5 > winter-feed-topups.csv
+lua tests/lifecycle_report.lua 5 42 > colony-lifecycle.csv
 ```
 
-GitHub Actions generates the five CSV reports using their defaults, with five-day months for the winter reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
+GitHub Actions generates the six CSV reports using their defaults, with five-day months for the winter and lifecycle reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
 
 The report takes days per month (1–28), a random seed and a weather profile. Defaults are five days, seed 42 and `normal`. Other profiles are `cold-spring` and `wet-summer`. The CSV contains January through December followed by an annual row. Population and nectar are end-of-period values. Honey output and flight hours are totals for each period.
 
@@ -103,3 +104,9 @@ W07 stops and resumes the winter prototype from a plain Lua data checkpoint. The
 ### Feed top-up projection
 
 The top-up report reruns each winter scenario with an extra delivery at the start of each month that would otherwise run short. The additional amount matches the baseline shortfall in kg of honey equivalent. Existing deliveries and harvest remain scheduled. In the late-feeding fixture, the projected plan adds 1 kg equivalent in February and retains the original 6 kg delivery in March. The report shows any stored feed left at the end of each month, including surplus from deliveries that the projection leaves in place. W08 checks that the adjusted plans meet demand across all four month lengths. These amounts are estimates for the synthetic fixtures rather than feeding prescriptions or gameplay defaults.
+
+### Multi-year colony lifecycle
+
+The lifecycle CSV follows the same newly placed colony through three years under two management cases. The inspected case responds immediately when swarm pressure appears. The neglected case leaves it unresolved. Both use the same seeded draws at the start of each stock period. The fixture starts in March, dispatches the year change before the period change at each March rollover, and uses fixed hourly daylight and monthly temperatures with no rain. It calls the current lifecycle and nectar callbacks and assumes one honey conversion call per hour. These schedules are fixture inputs for comparing the callbacks.
+
+L01 checks both the one-day and five-day paths for swarm checks, maturation after six periods, the untreated swarm population loss, and the following year's reset. In the five-day fixture with seed 42, the neglected colony has 8,356 base bees in July of year two, versus 16,712 for the inspected colony. Both reset to 14,786 base bees at the start of year three. Honey output here is the legacy amount returned for spawning, independent of the separate winter reserve prototype.
