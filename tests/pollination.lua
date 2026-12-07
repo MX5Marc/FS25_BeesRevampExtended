@@ -1,6 +1,8 @@
 -- Load the real crop settings through the mission entry point in a Lua environment
 -- that supplies only the engine interfaces the pollination callbacks use.
-local Pollination = {}
+require('tests.hive_fixture')
+
+local Pollination = { cropNames = { 'CANOLA', 'SUNFLOWER', 'POTATO', 'WHEAT' } }
 local function noop() end
 
 function Pollination.hive(units, population, state, influence)
@@ -14,9 +16,8 @@ end
 
 function Pollination.new(options)
     local field = options.field or { areaInHa = 2 }
-    local names = { 'CANOLA', 'SUNFLOWER', 'POTATO', 'WHEAT' }
     local indexed, byName = {}, {}
-    for index, name in ipairs(names) do
+    for index, name in ipairs(Pollination.cropNames) do
         local fruit = { name = name, beeYieldBonusPercentage = 0 }
         indexed[index], byName[name] = fruit, fruit
     end

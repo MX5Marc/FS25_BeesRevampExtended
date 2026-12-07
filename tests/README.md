@@ -11,9 +11,10 @@ lua tests/winter_report.lua 5 > winter-reserves.csv
 lua tests/winter_report.lua 5 monthly > winter-reserves-monthly.csv
 lua tests/winter_topups.lua 5 > winter-feed-topups.csv
 lua tests/lifecycle_report.lua 5 42 > colony-lifecycle.csv
+lua tests/pollination_report.lua 2 > pollination-density.csv
 ```
 
-GitHub Actions generates the six CSV reports using their defaults, with five-day months for the winter and lifecycle reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
+GitHub Actions generates the seven CSV reports using their defaults, with five-day months for the winter and lifecycle reports. On a successful run, download **standalone-simulation-reports** from the run's **Artifacts** section.
 
 The report takes days per month (1–28), a random seed and a weather profile. Defaults are five days, seed 42 and `normal`. Other profiles are `cold-spring` and `wet-summer`. The CSV contains January through December followed by an annual row. Population and nectar are end-of-period values. Honey output and flight hours are totals for each period.
 
@@ -115,6 +116,8 @@ L01 checks both the one-day and five-day paths for swarm checks, maturation afte
 
 ### Pollination calculation audit
 
-F01–F03 load the crop table through the production mission entry point and exercise crop patching, harvest tracking, hive counting, and the field HUD through stand-ins for FS25. The current table configures canola at up to 30% and three eligible hive units per hectare, sunflower at up to 80% and four per hectare, and potato at zero. A crop outside the table returns zero influence in this path. The production counter sums hive units from established colonies with positive population and positive influence at the queried point. The benefit is proportional to the qualifying unit count until capped at the crop maximum. The excess above 125% of target density is recorded separately as a diagnostic.
+F01–F04 load the crop table through the production mission entry point and exercise crop patching, harvest tracking, hive counting, and the field HUD through stand-ins for FS25. The current table configures canola at up to 30% and three eligible hive units per hectare, sunflower at up to 80% and four per hectare, and potato at zero. A crop outside the table returns zero influence in this path. The production counter sums hive units from established colonies with positive population and positive influence at the queried point. The benefit is proportional to the qualifying unit count until capped at the crop maximum. The excess above 125% of target density is recorded separately as a diagnostic.
 
-The influence calculation uses the last fruit index cached by a positive-area harvest at a known field. It prefers `areaInHa` and divides a fallback value above 1,000 by 10,000. That heuristic cannot determine the units of every map's area value. These tests confirm the Lua calculation and displayed bonus under controlled inputs. Actual crop rotation, engine harvest output, multiplayer field caches, and map-specific area units remain FS25 integration checks.
+The influence calculation uses the last fruit index cached by a positive-area harvest at a known field. It prefers `areaInHa` to `totalFieldArea`, then divides the selected value by 10,000 if it exceeds 1,000, even when it came from `areaInHa`. The heuristic cannot determine the units of every map's area value. These tests confirm the Lua calculation and displayed bonus under controlled inputs. Actual crop rotation, engine harvest output, multiplayer field caches, and map-specific area units remain FS25 integration checks.
+
+The pollination CSV compares zero to 24 eligible hive units against a two-hectare field by default. It records the crop target, the influence factor, the displayed percentage, and the diagnostic excess. On that field, six units reach canola's 30% cap and eight reach sunflower's 80% cap. Potato and wheat remain at zero in this fixture.

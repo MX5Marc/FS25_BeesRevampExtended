@@ -58,4 +58,18 @@ return function(test, near)
             near('canola influence factor', fixture.system:getBeehiveInfluenceFactorAt(0, 0), case.expected)
         end
     end)
+
+    test('F04 the current area heuristic also rescales explicit hectares above the threshold', function()
+        for _, case in ipairs({
+            { field = { areaInHa = 1000 }, expected = 1 / 3000 },
+            { field = { areaInHa = 2000 }, expected = 1 },
+            { field = { totalFieldArea = 2000 }, expected = 1 }
+        }) do
+            local fixture = Pollination.new({
+                field = case.field, hives = { hive(1, 20000, states.ECONOMIC_HIVE, 1) }
+            })
+            fixture.recordHarvest(1, 1)
+            near('current large-field influence', fixture.system:getBeehiveInfluenceFactorAt(0, 0), case.expected)
+        end
+    end)
 end
